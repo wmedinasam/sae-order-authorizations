@@ -7,7 +7,6 @@ public class Usuario
     public string? NickName { get; set; }
     public string? Password { get; set; }
     public string? Email { get; set; }
-    public bool? SendMail { get; set; }
     public int? RolId { get; set; }
     public DateTime? ActivatedDate { get; set; }
     public int? UserActivates { get; set; }

@@ -12,7 +12,7 @@ Este repo tiene dos partes:
 
 Reglas:
 - Todo el SQL del proyecto nuevo va con **EF Core y migraciones**; nada de SQL armado con strings.
-- La BD `ORDENES_COMPRA` **ya existe**: nunca sobrescribirla ni recrearla. `Program.cs` ejecuta `Database.MigrateAsync()` (crea la BD solo si no existe y aplica solo migraciones pendientes). Las migraciones sobre tablas legacy existentes deben ir con guardas (`IF OBJECT_ID(...) IS NULL`) o baseline manual en `__EFMigrationsHistory`; sin DDL destructivo.
+- La BD `ORDENES_COMPRA` **ya existe**: nunca sobrescribirla ni recrearla. `Program.cs` ejecuta `Database.MigrateAsync()` (crea la BD solo si no existe y aplica solo migraciones pendientes). Las migraciones sobre tablas legacy existentes deben ir con guardas (`IF OBJECT_ID(...) IS NULL`) o baseline manual en `__EFMigrationsHistory`; sin DDL destructivo. Excepción aprobada: `QuitarSendMailUsuario` elimina `WIS_USER.SEND_MAIL` (check sin uso), con guardas en `Up`/`Down`.
 - Cadena de conexión `ConnectionStrings:Default`: `appsettings.json` lleva servidor/BD/usuario **sin contraseña**; la contraseña va en **User Secrets** (dev) o en la variable `ConnectionStrings__Default` (prod).
 - No hacer commits salvo que el usuario lo pida. Rama principal: `main`. Cada cambio va en una rama enlazada a un issue (`gh issue develop <n> --base main`) y entra a `main` por PR. Las ramas integradas se borran (local y GitHub).
 
@@ -88,6 +88,7 @@ Una BD propia `ORDENES_COMPRA` (tablas `EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USE
 - `wwwroot/app.js` (sin interop): menú móvil (`data-nav-open` en `.wis-app`), trampa de foco en `.wis-modal`, mostrar contraseña (`data-toggle-password`) y `aria-busy` en formularios con `data-busy-on-submit`.
 - Movimiento solo dentro de `@media (prefers-reduced-motion: no-preference)`. Colores semánticos y `--wis-on-solid`/`--wis-overlay` en `app.css`; no hardcodear colores.
 - Bootstrap se eliminó (no se usaba).
+- Fechas en pantalla: siempre con `Services/FormatoFecha` (día, mes abreviado en español y año, p. ej. 31/Oct/2026). No usar `ToString("d")` ni formatos numéricos. Los correos aún usan `dd/MM/yyyy`.
 
 ## Menú y autorización por rol (proyecto nuevo)
 
@@ -130,6 +131,7 @@ Una BD propia `ORDENES_COMPRA` (tablas `EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USE
 
 - Claves en `WIS_CONFIGURATION`, editadas en Configuración → Correo (no en la tabla genérica): `MailHost`, `MailPort` (465 SSL, otro STARTTLS), `MailUser` (cuenta SMTP que autentica), `MailPassword` (contraseña de aplicación, nunca sale a la UI), `MailTo` (destinatario), `MailToCC` (copias separadas por coma o punto y coma), `MailBody` (plantilla HTML con etiquetas). `MailSubject` queda oculta y sin uso.
 - Remitente: Gmail/Outlook reescriben el *De* a la cuenta SMTP, así que el correo sale como `Nombre del usuario <MailUser>` y el Reply-To es el correo del usuario que autorizó o rechazó.
+- Cuenta única: todos los correos (solicitudes y resultados) salen de la cuenta general. No hay correo por usuario: SAE no guarda qué usuario capturó la orden, y la solicitud la envía el proceso de fondo. Por eso `WIS_USER` ya no tiene check de envío.
 - `Services/CorreoOrdenService.cs` envía con MailKit. Nunca lanza: un fallo no revierte la orden; el motivo se muestra en pantalla.
 - Etiquetas visibles (`CorreoOrdenService.Marcadores`): `{Número de Orden de Compra}`, `{Empresa}` (empresa dueña de la orden, no la de la sesión), `{Estado de la Orden}` (Aprobada, Rechazada o Pendiente), `{Usuario que Procesó}`, `{Observación}`, `{Proveedor}`, `{Moneda}` y `{Total de la Orden}` (en la moneda del documento), `{Fecha de la Orden}`, `{Fecha de Resolución}`. El nombre visible es el de negocio; el campo de origen va en el comentario de `DatosCorreo`.
 - La plantilla admite HTML libre. Se sanea con `HtmlSanitizer` (lista blanca de etiquetas y atributos; sin scripts, formularios ni iframes). Las imágenes van por URL pública (`<img src="https://…">`). Los valores se codifican antes de insertarse. La vista previa es un `iframe sandbox`.
