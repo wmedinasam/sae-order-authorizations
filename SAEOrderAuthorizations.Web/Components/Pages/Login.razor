@@ -8,6 +8,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SAEOrderAuthorizations.Web.Data
+@using SAEOrderAuthorizations.Web.Services
 @inject AppDbContext Db
 @inject NavigationManager Navigation
 @inject IHttpContextAccessor HttpAccessor
@@ -17,6 +18,7 @@
 <main class="wis-login-main">
     <section class="wis-card wis-login-card">
         <h1 class="wis-h2">Iniciar sesión</h1>
+        <p class="wis-version">@("v" + AppInfo.Version)</p>
 
         <EditForm Model="model" OnValidSubmit="Ingresar" FormName="login" class="wis-stack" data-busy-on-submit>
             <div>

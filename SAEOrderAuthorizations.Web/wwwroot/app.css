@@ -355,6 +355,10 @@ html, body {
     object-fit: contain;
 }
 
+/* Versión de la app, bajo el logo del sidebar y del login. */
+.wis-version { margin: var(--wis-space-1) 0 0; color: var(--wis-text-muted); font-size: var(--wis-text-caption); }
+.wis-login-card .wis-version { margin: calc(var(--wis-space-3) * -1) 0 var(--wis-space-5); }
+
 
 /* ===== Sistema de UI: encabezado, barra de filtros, acciones, badges, alertas ===== */
 
