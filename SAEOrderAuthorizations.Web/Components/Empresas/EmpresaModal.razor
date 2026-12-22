@@ -11,23 +11,23 @@
 
         <div>
             <label class="wis-field-label" for="emp-nombre">Nombre</label>
-            <InputText id="emp-nombre" class="wis-input" maxlength="50" @bind-Value="Modelo.Nombre" />
-            <ValidationMessage For="() => Modelo.Nombre" class="wis-alert-error" role="alert" />
+            <InputText id="emp-nombre" class="wis-input" aria-describedby="emp-nombre-error" maxlength="50" @bind-Value="Modelo.Nombre" />
+            <div id="emp-nombre-error"><ValidationMessage For="() => Modelo.Nombre" class="validation-message" role="alert" /></div>
         </div>
         <div>
             <label class="wis-field-label" for="emp-direccion">Dirección (opcional)</label>
-            <InputText id="emp-direccion" class="wis-input" maxlength="50" @bind-Value="Modelo.Direccion" />
-            <ValidationMessage For="() => Modelo.Direccion" class="wis-alert-error" role="alert" />
+            <InputText id="emp-direccion" class="wis-input" aria-describedby="emp-direccion-error" maxlength="50" @bind-Value="Modelo.Direccion" />
+            <div id="emp-direccion-error"><ValidationMessage For="() => Modelo.Direccion" class="validation-message" role="alert" /></div>
         </div>
         <div>
             <label class="wis-field-label" for="emp-dbsae">Base SAE</label>
-            <InputText id="emp-dbsae" class="wis-input" maxlength="50" @bind-Value="Modelo.DbSae" />
-            <ValidationMessage For="() => Modelo.DbSae" class="wis-alert-error" role="alert" />
+            <InputText id="emp-dbsae" class="wis-input" aria-describedby="emp-dbsae-error" maxlength="50" @bind-Value="Modelo.DbSae" />
+            <div id="emp-dbsae-error"><ValidationMessage For="() => Modelo.DbSae" class="validation-message" role="alert" /></div>
         </div>
         <div>
             <label class="wis-field-label" for="emp-sufijo">Sufijo</label>
-            <InputText id="emp-sufijo" class="wis-input" maxlength="10" @bind-Value="Modelo.Sufijo" />
-            <ValidationMessage For="() => Modelo.Sufijo" class="wis-alert-error" role="alert" />
+            <InputText id="emp-sufijo" class="wis-input" aria-describedby="emp-sufijo-error" maxlength="10" @bind-Value="Modelo.Sufijo" />
+            <div id="emp-sufijo-error"><ValidationMessage For="() => Modelo.Sufijo" class="validation-message" role="alert" /></div>
         </div>
 
         @if (!string.IsNullOrEmpty(mensaje))
@@ -36,7 +36,7 @@
         }
 
         <div class="wis-form-acciones">
-            <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Deshabilitado="@guardando" />
+            <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Ocupado="@guardando" />
         </div>
     </EditForm>
 </WisModal>

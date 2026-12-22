@@ -23,41 +23,41 @@
 
             <div>
                 <label class="wis-field-label" for="u-nombre">Nombre</label>
-                <InputText id="u-nombre" class="wis-input" @bind-Value="modelo.FullName" />
-                <ValidationMessage For="() => modelo.FullName" role="alert" />
+                <InputText id="u-nombre" class="wis-input" aria-describedby="u-nombre-error" @bind-Value="modelo.FullName" />
+                <div id="u-nombre-error"><ValidationMessage For="() => modelo.FullName" class="validation-message" role="alert" /></div>
             </div>
             <div>
                 <label class="wis-field-label" for="u-nick">Nick (no distingue mayúsculas)</label>
-                <InputText id="u-nick" class="wis-input" autocomplete="off" autocapitalize="none" spellcheck="false" @bind-Value="modelo.NickName" />
-                <ValidationMessage For="() => modelo.NickName" role="alert" />
+                <InputText id="u-nick" class="wis-input" aria-describedby="u-nick-error" autocomplete="off" autocapitalize="none" spellcheck="false" @bind-Value="modelo.NickName" />
+                <div id="u-nick-error"><ValidationMessage For="() => modelo.NickName" class="validation-message" role="alert" /></div>
             </div>
             <div>
                 <label class="wis-field-label" for="u-password">Contraseña</label>
-                <InputText id="u-password" type="password" class="wis-input" autocomplete="new-password"
+                <InputText id="u-password" type="password" class="wis-input" aria-describedby="u-password-error" autocomplete="new-password"
                            placeholder="@(UsuarioId is null ? "" : "En blanco = conservar la actual")" @bind-Value="modelo.Password" />
-                <ValidationMessage For="() => modelo.Password" role="alert" />
+                <div id="u-password-error"><ValidationMessage For="() => modelo.Password" class="validation-message" role="alert" /></div>
             </div>
             <div>
                 <label class="wis-field-label" for="u-email">Email (opcional)</label>
-                <InputText id="u-email" class="wis-input" type="email" autocomplete="off" inputmode="email" @bind-Value="modelo.Email" />
-                <ValidationMessage For="() => modelo.Email" role="alert" />
+                <InputText id="u-email" class="wis-input" aria-describedby="u-email-error" type="email" autocomplete="off" inputmode="email" @bind-Value="modelo.Email" />
+                <div id="u-email-error"><ValidationMessage For="() => modelo.Email" class="validation-message" role="alert" /></div>
             </div>
             <div>
                 <label class="wis-field-label" for="u-rol">Rol</label>
-                <InputSelect id="u-rol" class="wis-input" @bind-Value="modelo.RolId">
+                <InputSelect id="u-rol" class="wis-input" aria-describedby="u-rol-error" @bind-Value="modelo.RolId">
                     <option value="0">Selecciona un rol</option>
                     @foreach (var r in roles)
                     {
                         <option value="@r.Id">@r.Nombre@(r.Estado == true ? "" : " (inactivo)")</option>
                     }
                 </InputSelect>
-                <ValidationMessage For="() => modelo.RolId" role="alert" />
+                <div id="u-rol-error"><ValidationMessage For="() => modelo.RolId" class="validation-message" role="alert" /></div>
             </div>
             <label class="wis-check"><InputCheckbox @bind-Value="modelo.SendMail" /> Enviar notificaciones por correo</label>
             <label class="wis-check"><InputCheckbox @bind-Value="modelo.Estado" /> Activo</label>
 
             <div class="wis-form-acciones">
-                <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Deshabilitado="@procesando" />
+                <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Ocupado="@procesando" />
             </div>
         </EditForm>
     }

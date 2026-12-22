@@ -5,6 +5,7 @@
 @using SAEOrderAuthorizations.Web.Components.Roles
 @using SAEOrderAuthorizations.Web.Services
 @inject RolesService RolesSvc
+@inject NotificacionService Notificaciones
 
 <TituloPagina Texto="Roles" />
 
@@ -129,8 +130,7 @@
     {
         mostrarModal = false;
         await CargarAsync();
-        mensaje = resultado;
-        mensajeOk = true;
+        Notificaciones.Exito(resultado);
     }
 
     private async Task AlternarEstadoAsync(RolFila rol)
@@ -138,7 +138,7 @@
         if (usuario is null) return;
         var resultado = await RolesSvc.CambiarEstadoAsync(usuario, rol.Id, !rol.Estado);
         await CargarAsync();
-        mensaje = resultado.Mensaje;
-        mensajeOk = resultado.Exito;
+        if (resultado.Exito) Notificaciones.Exito(resultado.Mensaje);
+        else { mensaje = resultado.Mensaje; mensajeOk = false; }
     }
 }

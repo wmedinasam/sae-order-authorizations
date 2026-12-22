@@ -214,8 +214,11 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
         await using var tx = await db.Database.BeginTransactionAsync();
 
         // Solo procesa quien tiene la reserva vigente: un segundo aprobador no puede actuar sobre la misma orden.
+        // Se compara contra la hora de la app (igual que al reservar). Dentro de la consulta, DateTime.Now
+        // se traduce a GETDATE() del servidor SQL: si el servidor está en UTC, toda reserva parece vencida.
+        var ahora = DateTime.Now;
         var reservaMia = await db.Bloqueos.AnyAsync(b => b.EmpresaId == empresa.Id && b.IdOrder == idOrder
-            && b.UsuarioId == usuarioId && b.Expira > DateTime.Now);
+            && b.UsuarioId == usuarioId && b.Expira > ahora);
         if (!reservaMia)
             return new(false, "La orden está en revisión por otro aprobador o tu reserva expiró. Vuelve a abrirla.");
 

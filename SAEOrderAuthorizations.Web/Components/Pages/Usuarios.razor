@@ -5,6 +5,7 @@
 @using SAEOrderAuthorizations.Web.Components.Usuarios
 @using SAEOrderAuthorizations.Web.Services
 @inject UsuariosService UsuariosSvc
+@inject NotificacionService Notificaciones
 
 <TituloPagina Texto="Usuarios" />
 
@@ -137,8 +138,7 @@
     {
         modalAbierto = false;
         await CargarAsync();
-        mensaje = resultado;
-        mensajeError = false;
+        Notificaciones.Exito(resultado);
     }
 
     private async Task CambiarEstadoAsync(UsuarioFila u)
@@ -148,8 +148,8 @@
         {
             var resultado = await UsuariosSvc.CambiarEstadoAsync(actor, u.Id, !u.Estado);
             await CargarAsync();
-            mensaje = resultado.Mensaje;
-            mensajeError = !resultado.Exito;
+            if (resultado.Exito) Notificaciones.Exito(resultado.Mensaje);
+            else { mensaje = resultado.Mensaje; mensajeError = true; }
         }
         catch (Exception ex)
         {

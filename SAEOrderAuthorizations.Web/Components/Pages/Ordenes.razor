@@ -6,6 +6,7 @@
 @using SAEOrderAuthorizations.Web.Services
 @inject OrdenesService OrdenesSvc
 @inject OrdenesMonitor Monitor
+@inject NotificacionService Notificaciones
 @implements IDisposable
 
 <TituloPagina Texto="Órdenes" />
@@ -227,7 +228,6 @@
     {
         seleccionada = null;
         await CargarAsync();
-        mensaje = resultado;
-        mensajeOk = true;
+        Notificaciones.Exito(resultado);
     }
 }

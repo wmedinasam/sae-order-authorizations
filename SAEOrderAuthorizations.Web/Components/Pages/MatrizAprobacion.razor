@@ -7,6 +7,7 @@
 @using SAEOrderAuthorizations.Web.Services
 @inject EmpresasService EmpresasSvc
 @inject MatrizAprobacionService MatrizSvc
+@inject NotificacionService Notificaciones
 
 <TituloPagina Texto="Matriz de aprobación" />
 
@@ -34,10 +35,6 @@
     @if (!string.IsNullOrEmpty(mensaje))
     {
         <div class="wis-alert-error wis-mb-5" role="alert">@mensaje</div>
-    }
-    @if (!string.IsNullOrEmpty(confirmacion))
-    {
-        <div class="wis-alert-ok wis-mb-5" role="status">@confirmacion</div>
     }
 
     <div class="wis-card wis-seccion-tabla">
@@ -101,7 +98,6 @@
     private int? empresaId;
     private bool mostrarInactivas;
     private string? mensaje;
-    private string? confirmacion;
     private ReglaEdicion? modelo;
 
     protected override async Task OnInitializedAsync()
@@ -125,7 +121,6 @@
     private async Task CargarAsync()
     {
         mensaje = null;
-        confirmacion = null;
         var usuario = await UsuarioAsync();
         if (usuario is null || empresaId is null)
         {
@@ -179,7 +174,7 @@
     {
         modelo = null;
         await CargarAsync();
-        confirmacion = resultado;
+        Notificaciones.Exito(resultado);
     }
 
     private async Task AlternarEstado(ReglaAprobacion r)
@@ -189,7 +184,7 @@
 
         var resultado = await MatrizSvc.CambiarEstadoAsync(usuario, r.Id, !r.Estado);
         await CargarAsync();
-        if (resultado.Exito) confirmacion = resultado.Mensaje;
+        if (resultado.Exito) Notificaciones.Exito(resultado.Mensaje);
         else mensaje = resultado.Mensaje;
     }
 }

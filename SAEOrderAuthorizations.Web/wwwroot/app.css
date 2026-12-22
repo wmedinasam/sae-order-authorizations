@@ -19,6 +19,8 @@ html, body {
 
 .wis-logo-header {
     padding: var(--wis-space-5) var(--wis-page-gutter) 0;
+    display: flex;
+    justify-content: center;
 }
 
 .wis-marca-preview {
@@ -55,9 +57,9 @@ html, body {
 .wis-alert-error {
     padding: var(--wis-space-3) var(--wis-space-4);
     border-radius: var(--wis-radius-small);
-    border: 1px solid var(--wis-focus);
+    border: 1px solid var(--wis-danger);
     color: var(--wis-text);
-    background: color-mix(in srgb, var(--wis-focus) 18%, transparent);
+    background: color-mix(in srgb, var(--wis-danger) 16%, transparent);
 }
 
 
@@ -78,11 +80,12 @@ html, body {
 .wis-app {
     min-height: 100vh;
     display: grid;
-    grid-template-columns: 15rem 1fr;
+    grid-template-columns: 17rem 1fr;
 }
 
 .wis-sidebar {
-    background: var(--wis-surface);
+    min-width: 0;
+    background: var(--wis-surface-nav);
     border-right: 1px solid var(--wis-border);
     padding: var(--wis-space-5) var(--wis-space-4);
     display: flex;
@@ -141,7 +144,7 @@ html, body {
 }
 
 /* Órdenes: filtros, tablas, PopUp de detalle. */
-.wis-toolbar { display: flex; gap: var(--wis-space-4); flex-wrap: wrap; }
+.wis-toolbar { display: flex; gap: var(--wis-space-4); flex-wrap: wrap; align-items: flex-end; margin-bottom: var(--wis-space-4); }
 .wis-toolbar > div { min-width: 14rem; flex: 1; }
 .wis-tabla-wrap { overflow: auto; max-height: 70vh; }
 
@@ -207,7 +210,21 @@ html, body {
     cursor: pointer;
     font: inherit;
 }
-.wis-tab.activa { color: var(--wis-text); border-bottom-color: var(--wis-action); }
+/* Pestaña activa: la línea crece desde la izquierda (solo transform). Pasar de una a otra no se desliza: la línea se reinicia. */
+.wis-tab { position: relative; }
+.wis-tab::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 2px;
+    background: var(--wis-action);
+    transform: scaleX(0);
+    transform-origin: left;
+}
+.wis-tab.activa { color: var(--wis-text); }
+.wis-tab.activa::after { transform: scaleX(1); }
 
 .wis-historial { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wis-space-3); }
 .wis-historial li { padding: var(--wis-space-3); border: 1px solid var(--wis-border); border-radius: var(--wis-radius-small); }
@@ -220,6 +237,25 @@ html, body {
     --wis-info: #49B9FA;
     --wis-on-solid: #101E2A;
     --wis-overlay: rgb(8 16 24 / 64%);
+    /* Segunda capa neutra (solo tema oscuro): la barra lateral, más fría que las tarjetas. */
+    --wis-surface-nav: #132638;
+    /* Rojo para texto pequeño sobre superficies oscuras (4.8:1 en el badge de 12 % sobre --wis-surface). */
+    --wis-danger-text: #FF7A66;
+
+    /* Movimiento: valores de transitions-ds (_tokens.css). Solo se anima opacity y transform. */
+    --wis-motion-hover-in: 120ms;
+    --wis-motion-hover-out: 200ms;
+    --wis-motion-press: 80ms;
+    --wis-motion-release: 150ms;
+    --wis-motion-press-scale: 0.97;
+    --wis-motion-press-scale-icon: 0.95;
+    --wis-motion-overlay-enter: 250ms;
+    --wis-motion-overlay-exit: 150ms;
+    --wis-motion-page: 150ms;
+    --wis-motion-toast-enter: 350ms;
+    --wis-motion-toast-exit: 250ms;
+    --wis-motion-tooltip-delay: 300ms;
+    --wis-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Etiquetas insertables: píldora verde, distinta de los botones. */
@@ -258,7 +294,14 @@ html, body {
     cursor: pointer;
     transition: background-color var(--wis-duration-fast) var(--wis-ease), color var(--wis-duration-fast) var(--wis-ease);
 }
-.wis-icon-btn:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+/* El fondo de hover solo con puntero real: en táctil no se queda pegado tras tocar. */
+@media (hover: hover) and (pointer: fine) {
+    .wis-icon-btn:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+}
+@media (hover: none) {
+    .wis-button:hover:not(:disabled) { background: var(--wis-action); }
+    .wis-button--secondary:hover:not(:disabled) { background: transparent; }
+}
 .wis-icon-btn:focus-visible { outline: 3px solid var(--wis-focus); outline-offset: 3px; }
 
 .wis-icon-btn--agregar, .wis-icon-btn--autorizar { color: var(--wis-success); }
@@ -297,13 +340,11 @@ html, body {
     font-weight: var(--wis-weight-medium);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--wis-duration-fast) var(--wis-ease);
 }
 .wis-icon-btn:hover::after,
 .wis-icon-btn:focus-visible::after { opacity: 1; }
 
 /* Logo del sidebar: nunca más ancho que el panel (también en móvil). */
-.wis-sidebar { min-width: 0; }
 .wis-sidebar-brand { min-width: 0; overflow: hidden; }
 .wis-sidebar-brand img {
     display: block;
@@ -326,9 +367,17 @@ html, body {
     margin-bottom: var(--wis-space-5);
 }
 .wis-page-subtitle { margin: var(--wis-space-1) 0 0; }
+/* Blazor enfoca el h1 al cambiar de página (tabindex -1) para lectores de pantalla; no debe mostrar anillo. */
+h1[tabindex="-1"]:focus { outline: none; }
+
+/* Título de página: escala fija de producto (no la de marketing de .wis-h2). */
+.wis-page-title {
+    margin: 0;
+    font: var(--wis-weight-semibold) 1.75rem/2.25rem var(--wis-font-display);
+    letter-spacing: -0.02em;
+}
 
 .wis-acciones { display: flex; align-items: center; gap: var(--wis-space-2); justify-content: flex-end; flex-wrap: wrap; }
-.wis-toolbar { align-items: flex-end; margin-bottom: var(--wis-space-4); }
 
 .wis-seccion { display: flex; flex-direction: column; gap: var(--wis-space-5); }
 .wis-card-cuerpo { padding: var(--wis-space-5); }
@@ -366,11 +415,11 @@ html, body {
 .wis-badge--activo, .wis-badge--autorizada { color: var(--wis-success); background: color-mix(in srgb, var(--wis-success) 12%, transparent); }
 .wis-badge--inactivo { color: var(--wis-text-muted); background: color-mix(in srgb, var(--wis-text-muted) 12%, transparent); }
 .wis-badge--pendiente { color: var(--wis-warning); background: color-mix(in srgb, var(--wis-warning) 12%, transparent); }
-.wis-badge--rechazada { color: var(--wis-danger); background: color-mix(in srgb, var(--wis-danger) 12%, transparent); }
+.wis-badge--rechazada { color: var(--wis-danger-text); background: color-mix(in srgb, var(--wis-danger) 12%, transparent); }
 
 /* Tablas: hover de fila, filas clicables, estado vacío, esqueleto de carga */
 .wis-table tbody tr { transition: background-color var(--wis-duration-fast) var(--wis-ease); }
-.wis-table tbody tr:hover { background: color-mix(in srgb, var(--wis-surface-subtle) 60%, transparent); }
+.wis-table tbody tr:hover { background: var(--wis-surface-subtle); }
 .wis-table td .wis-acciones { justify-content: flex-end; }
 .wis-row-link { cursor: pointer; }
 .wis-vacio { text-align: center !important; padding: var(--wis-space-7) var(--wis-space-4) !important; }
@@ -387,8 +436,18 @@ html, body {
 
 /* Estadísticas del inicio */
 .wis-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--wis-space-4); }
-.wis-stat { display: flex; flex-direction: column; gap: var(--wis-space-1); text-decoration: none; color: inherit; }
-.wis-stat-num { font: var(--wis-weight-semibold) 2.5rem/1 var(--wis-font-display); font-variant-numeric: tabular-nums; }
+.wis-stat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wis-space-2);
+    padding: var(--wis-space-4);
+    border: 1px solid var(--wis-border);
+    border-radius: var(--wis-radius-small);
+    background: var(--wis-surface-subtle);
+    text-decoration: none;
+    color: inherit;
+}
+.wis-stat-num { font: var(--wis-weight-semibold) 2rem/1 var(--wis-font-display); font-variant-numeric: tabular-nums; }
 .wis-stat-label { color: var(--wis-text-muted); font-size: var(--wis-text-small); }
 .wis-stat--pendiente .wis-stat-num { color: var(--wis-warning); }
 .wis-stat--autorizada .wis-stat-num { color: var(--wis-success); }
@@ -397,11 +456,11 @@ html, body {
 /* Validación por campo (Blazor emite .validation-message / .invalid) */
 .validation-message { display: block; margin-top: var(--wis-space-1); color: var(--wis-danger); font-size: var(--wis-text-small); }
 .wis-input.invalid { border-color: var(--wis-danger); }
-.wis-mono { font-family: var(--wis-font-mono, ui-monospace, monospace); }
+.wis-mono { font-family: var(--wis-font-code); }
 .wis-preview-frame { width: 100%; min-height: 320px; border: 1px solid var(--wis-border); background: #fff; }
 
 /* Sidebar: íconos, indicador activo, bloque de usuario */
-.wis-nav-link { display: flex; align-items: center; gap: var(--wis-space-3); position: relative; }
+.wis-nav-link { display: flex; align-items: center; gap: var(--wis-space-3); position: relative; white-space: nowrap; }
 .wis-nav-link svg { flex-shrink: 0; opacity: 0.85; }
 .wis-nav-link.active::before {
     content: "";
@@ -485,7 +544,6 @@ html, body {
 }
 
 /* Login */
-.wis-logo-header { display: flex; justify-content: center; }
 .wis-login-card .wis-h2 { margin-bottom: var(--wis-space-5); }
 .wis-password-wrap { position: relative; }
 .wis-password-wrap .wis-input { padding-right: 3rem; }
@@ -508,9 +566,8 @@ html, body {
 .wis-password-toggle:focus-visible { outline: 3px solid var(--wis-focus); outline-offset: 2px; border-radius: var(--wis-radius-small); }
 .wis-button[aria-busy="true"] { opacity: 0.7; cursor: progress; }
 
-/* Error global */
+/* Error global: barra de aviso, con el borde superior de peligro. */
 #blazor-error-ui {
-    display: none;
     align-items: center;
     gap: var(--wis-space-3);
     border-top: 1px solid var(--wis-danger);
@@ -531,7 +588,6 @@ html, body {
 
 /* Modal: entrada animada, bloqueo de scroll, pantalla completa en móvil */
 body:has(.wis-modal-overlay) { overflow: hidden; }
-.wis-modal-overlay { backdrop-filter: blur(2px); }
 .wis-modal-acciones-fijas { position: sticky; bottom: 0; background: var(--wis-surface); padding-top: var(--wis-space-3); }
 
 /* Tabs */
@@ -552,6 +608,9 @@ body:has(.wis-modal-overlay) { overflow: hidden; }
     .wis-table--cards td::before { content: attr(data-label); color: var(--wis-text-muted); font-size: var(--wis-text-caption); text-transform: uppercase; letter-spacing: 0.06em; text-align: left; }
     .wis-table--cards td[data-label=""]::before, .wis-table--cards td:not([data-label])::before { content: none; }
     .wis-table--cards td.wis-num { text-align: right !important; }
+    /* Celdas vacías (p. ej. Observaciones sin texto) no ocupan fila en la tarjeta. */
+    .wis-table--cards td:empty { display: none; }
+    .wis-table--cards td:not([data-label]) { justify-content: flex-end; }
     .wis-tabla-wrap { max-height: none; }
 
     .wis-modal-overlay { padding: 0; }
@@ -561,16 +620,36 @@ body:has(.wis-modal-overlay) { overflow: hidden; }
 
 /* Movimiento: solo si el usuario no pidió reducirlo */
 @media (prefers-reduced-motion: no-preference) {
-    .wis-button, .wis-icon-btn { transition: background-color var(--wis-duration-fast) var(--wis-ease), color var(--wis-duration-fast) var(--wis-ease), transform var(--wis-duration-fast) var(--wis-ease), box-shadow var(--wis-duration-fast) var(--wis-ease); }
-    .wis-button:hover:not(:disabled), .wis-icon-btn:hover:not([aria-disabled="true"]) { transform: translateY(-1px); }
-    .wis-button:active:not(:disabled), .wis-icon-btn:active:not([aria-disabled="true"]) { transform: translateY(1px); }
-    .wis-icon-btn::after { transition: opacity var(--wis-duration-fast) var(--wis-ease) 150ms; }
-    .wis-nav-link { transition: background-color var(--wis-duration-fast) var(--wis-ease); }
+    /* Reposo: salir de hover es más lento que entrar. */
+    .wis-button, .wis-icon-btn {
+        transition: background-color var(--wis-motion-hover-out) var(--wis-ease), color var(--wis-motion-hover-out) var(--wis-ease), transform var(--wis-motion-release) var(--wis-motion-ease), box-shadow var(--wis-motion-hover-out) var(--wis-ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .wis-button:hover:not(:disabled):not([aria-disabled="true"]),
+        .wis-icon-btn:hover:not([aria-disabled="true"]) {
+            transition: background-color var(--wis-motion-hover-in) var(--wis-ease), color var(--wis-motion-hover-in) var(--wis-ease), transform var(--wis-motion-release) var(--wis-motion-ease), box-shadow var(--wis-motion-hover-in) var(--wis-ease);
+        }
+    }
+    /* Pulsar: se hunde rápido; al soltar regresa con la duración de reposo. Sin efecto en deshabilitados. */
+    .wis-button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(var(--wis-motion-press-scale)); transition: transform var(--wis-motion-press) var(--wis-motion-ease); }
+    .wis-icon-btn:active:not([aria-disabled="true"]) { transform: scale(var(--wis-motion-press-scale-icon)); transition: transform var(--wis-motion-press) var(--wis-motion-ease); }
+    /* Tooltip: aparece tras 300 ms de hover o foco; al salir desaparece al instante. */
+    .wis-icon-btn:hover::after,
+    .wis-icon-btn:focus-visible::after { transition: opacity var(--wis-motion-overlay-exit) var(--wis-ease) var(--wis-motion-tooltip-delay); }
+    .wis-nav-link { transition: background-color var(--wis-motion-hover-in) var(--wis-ease); }
 
-    .wis-modal-overlay { animation: wis-fade var(--wis-duration-standard) var(--wis-ease); }
-    .wis-modal { animation: wis-subir var(--wis-duration-standard) var(--wis-ease); }
+    /* Entrada: fundido y escala desde 0.96 (transitions-ds, receta dialog), 250 ms. */
+    .wis-modal-overlay { animation: wis-fade var(--wis-motion-overlay-enter) var(--wis-motion-ease); }
+    .wis-modal { animation: wis-escalar var(--wis-motion-overlay-enter) var(--wis-motion-ease); }
+    .wis-tab::after { transition: transform var(--wis-motion-overlay-enter) var(--wis-motion-ease); }
     @keyframes wis-fade { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes wis-subir { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes wis-escalar { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+
+    /* Salida: más corta que la entrada y sin desplazamiento. WisModal desmonta tras la misma duración (150 ms). */
+    .wis-modal-overlay.is-cerrando { animation: wis-desvanecer var(--wis-motion-overlay-exit) var(--wis-ease) forwards; }
+    .wis-modal-overlay.is-cerrando .wis-modal { animation: wis-reducir var(--wis-motion-overlay-exit) var(--wis-ease) forwards; }
+    @keyframes wis-desvanecer { to { opacity: 0; } }
+    @keyframes wis-reducir { to { opacity: 0; transform: scale(0.96); } }
 
     .wis-skeleton span { animation: wis-pulso 1.4s ease-in-out infinite; }
     @keyframes wis-pulso { 50% { opacity: 0.45; } }
@@ -590,3 +669,68 @@ body:has(.wis-modal-overlay) { overflow: hidden; }
     border-top: 1px solid var(--wis-border);
 }
 .wis-paginacion .wis-button { padding: var(--wis-space-2) var(--wis-space-3); }
+
+/* Trabajo en curso en un botón de ícono (IconButton, parámetro Ocupado). El giro reemplaza al ícono
+   y al texto sin cambiar el ancho: ambos siguen en el diseño, solo ocultos. */
+.wis-icon-btn.is-ocupado { cursor: progress; }
+.wis-icon-btn.is-girando > *:not(.wis-spinner) { visibility: hidden; }
+.wis-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: -0.55rem 0 0 -0.55rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .wis-spinner { animation: wis-girar 0.8s linear infinite; }
+    @keyframes wis-girar { to { transform: rotate(360deg); } }
+}
+
+/* Cambio de página (app.js pone data-entrando al navegar): solo opacidad. */
+@media (prefers-reduced-motion: no-preference) {
+    .wis-pagina[data-entrando] { animation: wis-aparecer-pagina var(--wis-motion-page) var(--wis-ease) both; }
+    @keyframes wis-aparecer-pagina { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* Avisos de éxito (Components/Shared/Toaster.razor). Se apilan abajo a la derecha. */
+.wis-toaster {
+    position: fixed;
+    right: var(--wis-space-5);
+    bottom: var(--wis-space-5);
+    z-index: 200;
+    width: min(24rem, calc(100vw - 2 * var(--wis-space-4)));
+    display: flex;
+    flex-direction: column;
+    gap: var(--wis-space-2);
+    pointer-events: none;
+}
+.wis-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--wis-space-3);
+    padding: var(--wis-space-3) var(--wis-space-3) var(--wis-space-3) var(--wis-space-4);
+    background: var(--wis-surface);
+    color: var(--wis-text);
+    border: 1px solid var(--wis-border);
+    border-left: 3px solid var(--wis-success);
+    border-radius: var(--wis-radius-small);
+    box-shadow: var(--wis-shadow);
+}
+.wis-toast > svg { color: var(--wis-success); flex-shrink: 0; }
+.wis-toast p { margin: 0; flex: 1; font-size: var(--wis-text-small); line-height: var(--wis-leading-small); }
+
+@media (max-width: 48rem) {
+    .wis-toaster { left: var(--wis-space-4); right: var(--wis-space-4); bottom: var(--wis-space-4); width: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .wis-toast { animation: wis-toast-entrar var(--wis-motion-toast-enter) var(--wis-motion-ease); }
+    .wis-toast.is-saliendo { animation: wis-toast-salir var(--wis-motion-toast-exit) var(--wis-ease) forwards; }
+    @keyframes wis-toast-entrar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes wis-toast-salir { to { opacity: 0; transform: translateY(4px); } }
+}
