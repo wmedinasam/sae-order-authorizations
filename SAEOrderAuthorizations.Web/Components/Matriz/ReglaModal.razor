@@ -30,11 +30,32 @@
             <input id="regla-hasta" class="wis-input" type="number" min="0" step="0.01" disabled="@SinTope" @bind="Modelo.MontoHasta" />
         </div>
 
+        <fieldset class="wis-fieldset">
+            <legend class="wis-field-label">Aprobadores (obligatorio)</legend>
+            @if (Aprobadores.Count == 0)
+            {
+                <p class="wis-muted wis-flush">No hay usuarios con rol Aprobador, activos y con correo. Créalos en Usuarios.</p>
+            }
+            else
+            {
+                <div class="wis-opciones">
+                    @foreach (var a in Aprobadores)
+                    {
+                        <label class="wis-check">
+                            <input type="checkbox" checked="@seleccion.Contains(a.Email)" @onchange="e => Alternar(a.Email, e.Value is bool b && b)" />
+                            <span>@a.Nombre <span class="wis-muted">· @a.Email</span></span>
+                        </label>
+                    }
+                </div>
+            }
+            <p class="wis-muted">Solo se pueden elegir usuarios con rol Aprobador. Si una orden cae en varias reglas, el aprobador recibe la solicitud una sola vez.</p>
+        </fieldset>
+
         <div>
-            <label class="wis-field-label" for="regla-destinatarios">Correos de aprobación</label>
-            <textarea id="regla-destinatarios" class="wis-input" rows="3" maxlength="500"
-                      placeholder="aprobador@empresa.com, gerente@empresa.com" @bind="Modelo.Destinatarios"></textarea>
-            <p class="wis-muted">Separa varios correos con coma o punto y coma. Si una orden cae en varias reglas, recibe la solicitud una sola vez por cada correo.</p>
+            <label class="wis-field-label" for="regla-copias">Copias (CC) · opcional</label>
+            <textarea id="regla-copias" class="wis-input" rows="2" maxlength="500"
+                      placeholder="auditoria@empresa.com, otro@empresa.com" @bind="Modelo.Copias"></textarea>
+            <p class="wis-muted">Correos libres, no necesitan ser usuarios. Separa varios con coma o punto y coma.</p>
         </div>
 
         @if (!string.IsNullOrEmpty(mensaje))
@@ -43,6 +64,7 @@
         }
 
         <div class="wis-form-acciones">
+            <IconButton Icono="x" Variante="cerrar" Texto="Cerrar" MostrarTexto="true" OnClick="OnCerrar" />
             <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Ocupado="@guardando" />
         </div>
     </form>
@@ -51,6 +73,7 @@
 @code {
     [Parameter, EditorRequired] public ReglaEdicion Modelo { get; set; } = default!;
     [Parameter, EditorRequired] public List<MonedaSae> Monedas { get; set; } = new();
+    [Parameter, EditorRequired] public List<AprobadorOpcion> Aprobadores { get; set; } = new();
     [Parameter] public EventCallback OnCerrar { get; set; }
     [Parameter] public EventCallback<string> OnGuardada { get; set; }
 
@@ -58,13 +81,30 @@
 
     private string? mensaje;
     private bool guardando;
+    private ReglaEdicion? modeloCargado;
+    private HashSet<string> seleccion = new(StringComparer.OrdinalIgnoreCase);
 
     private bool SinTope => Modelo.MontoHasta is null;
+
+    // Los aprobadores elegidos se guardan como texto (Destinatarios); aquí se reconstruye la selección al abrir la regla.
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Modelo, modeloCargado)) return;
+        modeloCargado = Modelo;
+        seleccion = new(MatrizAprobacionService.Separar(Modelo.Destinatarios), StringComparer.OrdinalIgnoreCase);
+    }
 
     private void AlternarSinTope(ChangeEventArgs e)
     {
         var sinTope = e.Value is bool valor && valor;
         Modelo.MontoHasta = sinTope ? null : Modelo.MontoDesde ?? 0;
+    }
+
+    private void Alternar(string email, bool elegido)
+    {
+        if (elegido) seleccion.Add(email);
+        else seleccion.Remove(email);
+        Modelo.Destinatarios = string.Join(", ", Aprobadores.Where(a => seleccion.Contains(a.Email)).Select(a => a.Email));
     }
 
     private async Task Guardar()

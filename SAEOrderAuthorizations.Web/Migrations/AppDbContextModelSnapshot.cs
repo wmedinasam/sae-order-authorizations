@@ -323,6 +323,10 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.Property<DateTime>("Actualizado")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Copias")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Destinatarios")
                         .IsRequired()
                         .HasMaxLength(500)

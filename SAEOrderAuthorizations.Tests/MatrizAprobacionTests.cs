@@ -80,4 +80,49 @@ public class MatrizAprobacionTests
         // Una regla que coincide reemplaza al correo general: no se envía a los dos.
         Assert.Equal(["chico@x.com"], MatrizAprobacionService.DestinatariosPara(reglas, Gtq, 50m, Respaldo));
     }
+
+    private static ReglaAprobacion ReglaConCopias(int moneda, decimal desde, decimal? hasta, string? copias) => new()
+    {
+        NumMoneda = moneda, MontoDesde = desde, MontoHasta = hasta, Destinatarios = "aprobador@x.com", Estado = true, Copias = copias
+    };
+
+    [Fact]
+    public void LasCopiasSalenSoloDeLasReglasQueCoinciden()
+    {
+        var reglas = new[]
+        {
+            ReglaConCopias(Gtq, 0m, 5000m, "auditoria@x.com; cfo@x.com"),
+            ReglaConCopias(Gtq, 6000m, null, "otra@x.com"),
+        };
+
+        Assert.Equal(["auditoria@x.com", "cfo@x.com"], MatrizAprobacionService.CopiasPara(reglas, Gtq, 1000m));
+    }
+
+    [Fact]
+    public void SinReglaQueCoincidaNoHayCopias()
+    {
+        var reglas = new[] { ReglaConCopias(Gtq, 0m, 100m, "auditoria@x.com") };
+
+        // El correo general (MailTo) no lleva copias de la matriz.
+        Assert.Empty(MatrizAprobacionService.CopiasPara(reglas, Gtq, 500m));
+    }
+
+    [Theory]
+    [InlineData("auditoria@empresa.com", true)]
+    [InlineData("a.b+c@sub.dominio.gt", true)]
+    [InlineData("esto-no-es-correo", false)]
+    [InlineData("sin-dominio@", false)]
+    [InlineData("dos@@empresa.com", false)]
+    public void EsCorreoValidoExigeDominio(string correo, bool esperado)
+    {
+        Assert.Equal(esperado, MatrizAprobacionService.EsCorreoValido(correo));
+    }
+
+    [Fact]
+    public void LasCopiasOpcionalesPuedenSerNulas()
+    {
+        var reglas = new[] { ReglaConCopias(Gtq, 0m, null, null) };
+
+        Assert.Empty(MatrizAprobacionService.CopiasPara(reglas, Gtq, 10m));
+    }
 }

@@ -1,0 +1,15 @@
+@* Acción "agregar" de un listado: en escritorio, botón con texto; en móvil, botón flotante circular (solo ícono). *@
+<div class="wis-solo-escritorio">
+    <IconButton Icono="plus" Variante="agregar" Texto="@Texto" MostrarTexto="true" Deshabilitado="@Deshabilitado" OnClick="OnClick" />
+</div>
+<button type="button" class="wis-fab" aria-label="@Texto" title="@Texto" aria-disabled="@(Deshabilitado ? "true" : null)" @onclick="Clic">
+    <Icono Nombre="plus" />
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Texto { get; set; } = string.Empty;
+    [Parameter] public bool Deshabilitado { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private Task Clic() => Deshabilitado ? Task.CompletedTask : OnClick.InvokeAsync();
+}

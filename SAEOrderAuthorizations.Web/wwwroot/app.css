@@ -725,8 +725,45 @@ body:has(.wis-modal-overlay) { overflow: hidden; }
 .wis-toast p { margin: 0; flex: 1; font-size: var(--wis-text-small); line-height: var(--wis-leading-small); }
 
 @media (max-width: 48rem) {
-    .wis-toaster { left: var(--wis-space-4); right: var(--wis-space-4); bottom: var(--wis-space-4); width: auto; }
+    /* Por encima del botón flotante (Components/Shared/BotonAgregar.razor). */
+    .wis-toaster { left: var(--wis-space-4); right: var(--wis-space-4); bottom: 6rem; width: auto; }
 }
+
+/* Botón agregar: en escritorio, el botón con texto del encabezado; en móvil, flotante y circular. */
+.wis-fab { display: none; }
+@media (max-width: 48rem) {
+    .wis-solo-escritorio { display: none; }
+    .wis-fab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: fixed;
+        right: var(--wis-space-5);
+        bottom: var(--wis-space-5);
+        z-index: 60;
+        width: 3.5rem;
+        height: 3.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: var(--wis-radius-pill);
+        background: var(--wis-action);
+        color: var(--wis-on-action);
+        box-shadow: var(--wis-shadow);
+        cursor: pointer;
+    }
+    .wis-fab:hover { background: var(--wis-action-hover); }
+    .wis-fab[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+    .wis-fab:focus-visible { outline: 3px solid var(--wis-focus); outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .wis-fab { transition: transform var(--wis-motion-press) var(--wis-motion-ease), background-color var(--wis-motion-hover-in) var(--wis-ease); }
+    .wis-fab:active:not([aria-disabled="true"]) { transform: scale(var(--wis-motion-press-scale-icon)); }
+}
+
+/* Modales de edición: campo de selección múltiple (aprobadores) con casillas en columna. */
+.wis-fieldset { margin: 0; padding: var(--wis-space-3) var(--wis-space-4); border: 1px solid var(--wis-border); border-radius: var(--wis-radius-small); display: flex; flex-direction: column; gap: var(--wis-space-3); }
+.wis-fieldset legend { padding: 0 var(--wis-space-1); }
+.wis-opciones { display: flex; flex-direction: column; gap: var(--wis-space-2); max-height: 14rem; overflow-y: auto; }
 
 @media (prefers-reduced-motion: no-preference) {
     .wis-toast { animation: wis-toast-entrar var(--wis-motion-toast-enter) var(--wis-motion-ease); }

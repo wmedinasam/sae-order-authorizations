@@ -120,6 +120,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.MontoDesde).HasColumnType("decimal(18,2)");
             e.Property(x => x.MontoHasta).HasColumnType("decimal(18,2)");
             e.Property(x => x.Destinatarios).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Copias).HasMaxLength(500);
             e.Property(x => x.Estado).HasDefaultValue(true);
         });
 

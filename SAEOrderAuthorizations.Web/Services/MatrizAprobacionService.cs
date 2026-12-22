@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using MimeKit;
 using SAEOrderAuthorizations.Web.Data;
@@ -26,15 +27,30 @@ public class ReglaEdicion
     public decimal? MontoDesde { get; set; }
     // Null = sin tope.
     public decimal? MontoHasta { get; set; }
+    // Correos de los aprobadores elegidos (se validan contra los usuarios con rol Aprobador).
     public string Destinatarios { get; set; } = string.Empty;
+    // Copias libres (CC), opcionales.
+    public string? Copias { get; set; }
 }
+
+// Usuario con rol Aprobador y correo válido: la única fuente de destinatarios de la matriz.
+public record AprobadorOpcion(int Id, string Nombre, string Email);
 
 // Matriz de aprobación por empresa y moneda. Solo el administrador la administra.
 // Baja lógica (Estado = false): no hay borrado físico.
 public class MatrizAprobacionService(IDbContextFactory<AppDbContext> dbFactory, LicenciaService licencia)
 {
     private const int MaxLongitudDestinatarios = 500;
+    private const int MaxLongitudCopias = 500;
     private static readonly ResultadoOperacion Denegado = new(false, "Solo un administrador puede modificar la matriz de aprobación.");
+
+    // Aprobadores activos (usuario y rol) con correo válido. Solo el administrador los ve.
+    public async Task<List<AprobadorOpcion>> AprobadoresAsync(ClaimsPrincipal usuario)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (!usuario.EsAdministrador()) return new();
+        return await ConsultarAprobadoresAsync(db);
+    }
 
     public async Task<List<ReglaAprobacion>> ListarAsync(ClaimsPrincipal usuario, int empresaId, bool incluirInactivas)
     {
@@ -76,12 +92,24 @@ public class MatrizAprobacionService(IDbContextFactory<AppDbContext> dbFactory, 
         if (modelo.MontoHasta is { } hasta && hasta < desde)
             return new(false, "El monto hasta no puede ser menor que el monto desde.");
 
-        var direcciones = ParsearDestinatarios(modelo.Destinatarios);
-        if (direcciones is null)
-            return new(false, "Escribe al menos un correo válido. Sepáralos con coma o punto y coma.");
-        var texto = string.Join(", ", direcciones);
+        // Destinatarios: solo aprobadores activos con correo (la UI los ofrece; el servidor lo vuelve a comprobar).
+        var permitidos = (await ConsultarAprobadoresAsync(db)).ToDictionary(a => a.Email, StringComparer.OrdinalIgnoreCase);
+        var elegidos = Separar(modelo.Destinatarios).ToList();
+        if (elegidos.Count == 0)
+            return new(false, "Elige al menos un aprobador.");
+        if (elegidos.Any(e => !permitidos.ContainsKey(e)))
+            return new(false, "Solo puedes elegir usuarios con rol Aprobador, activos y con correo.");
+        var texto = string.Join(", ", elegidos.Select(e => permitidos[e].Email).Distinct(StringComparer.OrdinalIgnoreCase));
         if (texto.Length > MaxLongitudDestinatarios)
-            return new(false, $"Los destinatarios no pueden exceder {MaxLongitudDestinatarios} caracteres.");
+            return new(false, $"Los aprobadores no pueden exceder {MaxLongitudDestinatarios} caracteres.");
+
+        // Copias (CC): correos libres y opcionales.
+        var copias = Separar(modelo.Copias ?? string.Empty).ToList();
+        if (copias.Any(c => !EsCorreoValido(c)))
+            return new(false, "Revisa las copias: hay un correo no válido. Sepáralos con coma o punto y coma.");
+        var textoCopias = copias.Count == 0 ? null : string.Join(", ", copias);
+        if (textoCopias is not null && textoCopias.Length > MaxLongitudCopias)
+            return new(false, $"Las copias no pueden exceder {MaxLongitudCopias} caracteres.");
 
         var ahora = DateTime.Now;
         if (modelo.Id == 0)
@@ -93,6 +121,7 @@ public class MatrizAprobacionService(IDbContextFactory<AppDbContext> dbFactory, 
                 MontoDesde = desde,
                 MontoHasta = modelo.MontoHasta,
                 Destinatarios = texto,
+                Copias = textoCopias,
                 Estado = true,
                 Actualizado = ahora
             });
@@ -107,6 +136,7 @@ public class MatrizAprobacionService(IDbContextFactory<AppDbContext> dbFactory, 
         regla.MontoDesde = desde;
         regla.MontoHasta = modelo.MontoHasta;
         regla.Destinatarios = texto;
+        regla.Copias = textoCopias;
         regla.Actualizado = ahora;
         await db.SaveChangesAsync();
         return new(true, "Regla actualizada.");
@@ -144,12 +174,34 @@ public class MatrizAprobacionService(IDbContextFactory<AppDbContext> dbFactory, 
     public static IEnumerable<string> Separar(string texto) =>
         texto.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    // Direcciones normalizadas, o null si no hay ninguna o alguna no es válida.
-    private static List<string>? ParsearDestinatarios(string texto)
+    // MimeKit acepta direcciones sin dominio ("prueba"); aquí se exige usuario@dominio.tld.
+    private static readonly Regex PatronCorreo = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
+
+    public static bool EsCorreoValido(string correo) =>
+        PatronCorreo.IsMatch(correo) && MailboxAddress.TryParse(correo, out _);
+
+    // Copias (CC) de las reglas que coinciden. Sin regla que coincida no hay copias: el respaldo (MailTo) no las tiene.
+    public static IReadOnlyList<string> CopiasPara(IEnumerable<ReglaAprobacion> reglas, int numMoneda, decimal total) =>
+        reglas.Where(r => r.Estado && r.NumMoneda == numMoneda
+                && r.MontoDesde <= total && (r.MontoHasta is null || total <= r.MontoHasta))
+            .SelectMany(r => Separar(r.Copias ?? string.Empty))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    // Usuarios activos con rol Aprobador y correo válido. Son la única fuente de destinatarios de la matriz.
+    private static async Task<List<AprobadorOpcion>> ConsultarAprobadoresAsync(AppDbContext db)
     {
-        var direcciones = Separar(texto).ToList();
-        if (direcciones.Count == 0) return null;
-        return direcciones.All(d => MailboxAddress.TryParse(d, out _)) ? direcciones : null;
+        var filas = await (from u in db.Usuarios
+                           join r in db.Roles on u.RolId equals r.Id
+                           where u.Estado && r.Estado == true && r.Nombre == "Aprobador"
+                                 && u.Email != null && u.Email != ""
+                           orderby u.FullName, u.NickName
+                           select new { u.Id, u.FullName, u.NickName, u.Email }).ToListAsync();
+
+        return filas
+            .Where(f => EsCorreoValido(f.Email!.Trim()))
+            .Select(f => new AprobadorOpcion(f.Id, (f.FullName ?? f.NickName ?? string.Empty).Trim(), f.Email!.Trim()))
+            .ToList();
     }
 
     private static async Task<List<MonedaSae>> ConsultarMonedasAsync(AppDbContext db, Empresa empresa) =>

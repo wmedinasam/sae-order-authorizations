@@ -150,13 +150,13 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
     }
 
     // Pide aprobación de una orden pendiente a los destinatarios que indicó la matriz. Sin Reply-To: no hay un usuario que responda.
-    public async Task<string?> EnviarSolicitudAsync(OrdenSae orden, string nombreEmpresa, IReadOnlyCollection<string> destinatarios)
+    public async Task<string?> EnviarSolicitudAsync(OrdenSae orden, string nombreEmpresa, IReadOnlyCollection<string> destinatarios, IReadOnlyCollection<string> copias)
     {
         var numero = orden.IdOrder.Trim();
         var datos = new DatosCorreo(numero, nombreEmpresa, "Pendiente", RemitenteSistema, null,
             orden.Vendor?.Trim() ?? orden.IdSupplier.Trim(), orden.Total, orden.Moneda, orden.OrdDate, DateTime.Now);
 
-        var error = await EnviarAsync($"Orden {numero} pendiente de aprobación · {nombreEmpresa}", datos, null, solicitud: true, destinatarios);
+        var error = await EnviarAsync($"Orden {numero} pendiente de aprobación · {nombreEmpresa}", datos, null, solicitud: true, destinatarios, copias);
         if (error is not null)
             logger.LogWarning("No se envió la solicitud de la orden {IdOrder}: {Motivo}", numero, error);
         return error;
@@ -210,7 +210,8 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
         return (config, null);
     }
 
-    private async Task<string?> EnviarAsync(string asunto, DatosCorreo datos, string? emailUsuario, bool solicitud, IReadOnlyCollection<string> destinatarios)
+    private async Task<string?> EnviarAsync(string asunto, DatosCorreo datos, string? emailUsuario, bool solicitud, IReadOnlyCollection<string> destinatarios,
+        IReadOnlyCollection<string>? copias = null)
     {
         var (config, error) = await LeerSmtpAsync();
         if (config is null) return error;
@@ -227,6 +228,9 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
             foreach (var direccion in destinatarios)
                 if (MailboxAddress.TryParse(direccion, out var para)) mensaje.To.Add(para);
             if (mensaje.To.Count == 0) return "No hay destinatarios válidos para la solicitud.";
+            // Copias de la matriz (CC): opcionales; una dirección mal escrita no impide la solicitud.
+            foreach (var cc in copias ?? [])
+                if (MatrizAprobacionService.EsCorreoValido(cc) && MailboxAddress.TryParse(cc, out var copia)) mensaje.Cc.Add(copia);
         }
         else
         {

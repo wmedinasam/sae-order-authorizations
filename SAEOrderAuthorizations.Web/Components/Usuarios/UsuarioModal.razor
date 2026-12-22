@@ -57,6 +57,7 @@
             <label class="wis-check"><InputCheckbox @bind-Value="modelo.Estado" /> Activo</label>
 
             <div class="wis-form-acciones">
+                <IconButton Icono="x" Variante="cerrar" Texto="Cerrar" MostrarTexto="true" OnClick="OnCerrar" />
                 <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Ocupado="@procesando" />
             </div>
         </EditForm>
