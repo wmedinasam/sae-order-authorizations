@@ -90,36 +90,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("WIS_CONFIGURATION", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Estado = true,
-                            Key = "MailUser",
-                            Value = ""
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Estado = true,
-                            Key = "MailPassword",
-                            Value = ""
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Estado = true,
-                            Key = "MailSubject",
-                            Value = ""
-                        },
-                        new
-                        {
-                            Id = 4,
-                            Estado = true,
-                            Key = "MailBody",
-                            Value = ""
-                        });
                 });
 
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.Empresa", b =>
@@ -153,16 +123,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("EMPRESA", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            DbSae = "SAE80Empre01",
-                            Estado = true,
-                            Nombre = "Empresa 01",
-                            Sufijo = "01"
-                        });
                 });
 
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.InstalacionLicencia", b =>
@@ -378,32 +338,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ROL", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Descripcion = "Administrador",
-                            EsAdministrador = true,
-                            Estado = true,
-                            Nombre = "Admin"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Descripcion = "Operador",
-                            EsAdministrador = false,
-                            Estado = true,
-                            Nombre = "Operador"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Descripcion = "Aprobador de órdenes",
-                            EsAdministrador = false,
-                            Estado = true,
-                            Nombre = "Aprobador"
-                        });
                 });
 
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.RolEmpresa", b =>
@@ -417,23 +351,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("RolId", "EmpresaId");
 
                     b.ToTable("ROL_EMPRESA", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            RolId = 1,
-                            EmpresaId = 1
-                        },
-                        new
-                        {
-                            RolId = 2,
-                            EmpresaId = 1
-                        },
-                        new
-                        {
-                            RolId = 3,
-                            EmpresaId = 1
-                        });
                 });
 
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.Usuario", b =>
@@ -489,47 +406,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("WIS_USER", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ActivatedDate = new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "admin@admin.com",
-                            Estado = true,
-                            FullName = "administrador",
-                            NickName = "admin",
-                            Password = "123",
-                            RolId = 1,
-                            SendMail = false,
-                            UserActivates = 1
-                        },
-                        new
-                        {
-                            Id = 2,
-                            ActivatedDate = new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "operador@admin.com",
-                            Estado = true,
-                            FullName = "operador",
-                            NickName = "operador",
-                            Password = "123",
-                            RolId = 2,
-                            SendMail = false,
-                            UserActivates = 1
-                        },
-                        new
-                        {
-                            Id = 3,
-                            ActivatedDate = new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified),
-                            Email = "aprobador@admin.com",
-                            Estado = true,
-                            FullName = "aprobador",
-                            NickName = "aprobador",
-                            Password = "123",
-                            RolId = 3,
-                            SendMail = false,
-                            UserActivates = 1
-                        });
                 });
 #pragma warning restore 612, 618
         }

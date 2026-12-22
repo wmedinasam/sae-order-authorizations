@@ -13,26 +13,31 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.InsertData(
-                table: "ROL",
-                columns: new[] { "Id", "Descripcion", "EsAdministrador", "Estado", "Nombre" },
-                values: new object[] { 1, "Administrador", true, true, "Admin" });
+            // Semillas por clave natural (no por Id): una BD legacy ya tiene sus filas y no se duplican.
+            // Las claves siguen siendo MailFrom: RenombrarMailFromAMailUser la convierte en MailUser conservando su valor.
+            // La guarda mira MailUser también: si ya se renombró, repetir la migración no deja una MailFrom huérfana.
+            migrationBuilder.Sql("""
+                IF NOT EXISTS (SELECT 1 FROM ROL WHERE Nombre = N'Admin')
+                    INSERT INTO ROL (Nombre, Descripcion, EsAdministrador, Estado)
+                    VALUES (N'Admin', N'Administrador', 1, 1);
 
-            migrationBuilder.InsertData(
-                table: "WIS_CONFIGURATION",
-                columns: new[] { "Id", "KEY", "VALUE" },
-                values: new object[,]
-                {
-                    { 1, "MailFrom", "" },
-                    { 2, "MailPassword", "" },
-                    { 3, "MailSubject", "" },
-                    { 4, "MailBody", "" }
-                });
+                IF NOT EXISTS (SELECT 1 FROM WIS_USER WHERE NICK_NAME = N'admin')
+                    INSERT INTO WIS_USER (FULL_NAME, NICK_NAME, PASSWORD, EMAIL, SEND_MAIL, ROL_ID, ACTIVATED_DATE, USER_ACTIVATES)
+                    VALUES (N'administrador', N'admin', N'0LUgYoMMkrK9hwpKJIMogA==', N'admin@admin.com', 0,
+                            (SELECT TOP 1 Id FROM ROL WHERE Nombre = N'Admin'), GETDATE(), 1);
 
-            migrationBuilder.InsertData(
-                table: "WIS_USER",
-                columns: new[] { "Id", "ACTIVATED_DATE", "EMAIL", "FULL_NAME", "NICK_NAME", "PASSWORD", "ROL_ID", "SEND_MAIL", "USER_ACTIVATES" },
-                values: new object[] { 1, new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified), "admin@admin.com", "administrador", "admin", "0LUgYoMMkrK9hwpKJIMogA==", 1, false, 1 });
+                IF NOT EXISTS (SELECT 1 FROM WIS_CONFIGURATION WHERE [KEY] IN (N'MailFrom', N'MailUser'))
+                    INSERT INTO WIS_CONFIGURATION ([KEY], [VALUE]) VALUES (N'MailFrom', N'');
+
+                IF NOT EXISTS (SELECT 1 FROM WIS_CONFIGURATION WHERE [KEY] = N'MailPassword')
+                    INSERT INTO WIS_CONFIGURATION ([KEY], [VALUE]) VALUES (N'MailPassword', N'');
+
+                IF NOT EXISTS (SELECT 1 FROM WIS_CONFIGURATION WHERE [KEY] = N'MailSubject')
+                    INSERT INTO WIS_CONFIGURATION ([KEY], [VALUE]) VALUES (N'MailSubject', N'');
+
+                IF NOT EXISTS (SELECT 1 FROM WIS_CONFIGURATION WHERE [KEY] = N'MailBody')
+                    INSERT INTO WIS_CONFIGURATION ([KEY], [VALUE]) VALUES (N'MailBody', N'');
+                """);
         }
 
         /// <inheritdoc />

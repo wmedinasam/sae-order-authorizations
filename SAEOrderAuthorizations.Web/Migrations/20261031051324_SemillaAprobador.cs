@@ -11,20 +11,18 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.InsertData(
-                table: "ROL",
-                columns: new[] { "Id", "Descripcion", "EsAdministrador", "Estado", "Nombre" },
-                values: new object[] { 3, "Aprobador de órdenes", false, true, "Aprobador" });
+            // Solo el rol: el código lo exige (política Aprobador). Los usuarios de prueba van en Scripts/dev-usuarios-prueba.sql.
+            migrationBuilder.Sql("""
+                IF NOT EXISTS (SELECT 1 FROM ROL WHERE Nombre = N'Aprobador')
+                    INSERT INTO ROL (Nombre, Descripcion, EsAdministrador, Estado)
+                    VALUES (N'Aprobador', N'Aprobador de órdenes', 0, 1);
 
-            migrationBuilder.InsertData(
-                table: "ROL_EMPRESA",
-                columns: new[] { "EmpresaId", "RolId" },
-                values: new object[] { 1, 3 });
-
-            migrationBuilder.InsertData(
-                table: "WIS_USER",
-                columns: new[] { "Id", "ACTIVATED_DATE", "EMAIL", "FULL_NAME", "NICK_NAME", "PASSWORD", "ROL_ID", "SEND_MAIL", "USER_ACTIVATES" },
-                values: new object[] { 3, new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified), "aprobador@admin.com", "aprobador", "aprobador", "123", 3, false, 1 });
+                INSERT INTO ROL_EMPRESA (RolId, EmpresaId)
+                SELECT r.Id, e.Id
+                FROM ROL r CROSS JOIN EMPRESA e
+                WHERE r.Nombre = N'Aprobador'
+                  AND NOT EXISTS (SELECT 1 FROM ROL_EMPRESA re WHERE re.RolId = r.Id AND re.EmpresaId = e.Id);
+                """);
         }
 
         /// <inheritdoc />

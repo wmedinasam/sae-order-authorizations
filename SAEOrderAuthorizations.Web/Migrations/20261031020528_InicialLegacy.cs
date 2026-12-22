@@ -11,121 +11,95 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "EMPRESA",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Nombre = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Direccion = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    DB_SAE = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Sufijo = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: true),
-                    Estado = table.Column<bool>(type: "bit", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_EMPRESA", x => x.Id);
-                });
+            // Tablas legacy: cada una se crea solo si no existe. Sobre una BD legacy ya poblada no hace nada.
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.EMPRESA', N'U') IS NULL
+                CREATE TABLE [EMPRESA] (
+                    [Id] int NOT NULL IDENTITY,
+                    [Nombre] nvarchar(50) NULL,
+                    [Direccion] nvarchar(50) NULL,
+                    [DB_SAE] nvarchar(50) NULL,
+                    [Sufijo] nvarchar(10) NULL,
+                    [Estado] bit NULL,
+                    CONSTRAINT [PK_EMPRESA] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "ROL",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Nombre = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    Descripcion = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    EsAdministrador = table.Column<bool>(type: "bit", nullable: true),
-                    Estado = table.Column<bool>(type: "bit", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ROL", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.ROL', N'U') IS NULL
+                CREATE TABLE [ROL] (
+                    [Id] int NOT NULL IDENTITY,
+                    [Nombre] nvarchar(50) NULL,
+                    [Descripcion] nvarchar(50) NULL,
+                    [EsAdministrador] bit NULL,
+                    [Estado] bit NULL,
+                    CONSTRAINT [PK_ROL] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "ROL_EMPRESA",
-                columns: table => new
-                {
-                    RolId = table.Column<int>(type: "int", nullable: false),
-                    EmpresaId = table.Column<int>(type: "int", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ROL_EMPRESA", x => new { x.RolId, x.EmpresaId });
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.ROL_EMPRESA', N'U') IS NULL
+                CREATE TABLE [ROL_EMPRESA] (
+                    [RolId] int NOT NULL,
+                    [EmpresaId] int NOT NULL,
+                    CONSTRAINT [PK_ROL_EMPRESA] PRIMARY KEY ([RolId], [EmpresaId])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "WIS_CONFIGURATION",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    KEY = table.Column<string>(type: "nvarchar(25)", maxLength: 25, nullable: true),
-                    VALUE = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_CONFIGURATION", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_CONFIGURATION', N'U') IS NULL
+                CREATE TABLE [WIS_CONFIGURATION] (
+                    [Id] int NOT NULL IDENTITY,
+                    [KEY] nvarchar(25) NULL,
+                    [VALUE] nvarchar(255) NULL,
+                    CONSTRAINT [PK_WIS_CONFIGURATION] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "WIS_Orders",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    EmpresaId = table.Column<int>(type: "int", nullable: true),
-                    IdOrder = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    IdSupplier = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
-                    OrdDate = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Status = table.Column<string>(type: "nvarchar(1)", maxLength: 1, nullable: false),
-                    Total = table.Column<double>(type: "float", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_Orders", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_Orders', N'U') IS NULL
+                CREATE TABLE [WIS_Orders] (
+                    [Id] int NOT NULL IDENTITY,
+                    [EmpresaId] int NULL,
+                    [IdOrder] nvarchar(20) NOT NULL,
+                    [IdSupplier] nvarchar(10) NOT NULL,
+                    [OrdDate] datetime2 NOT NULL,
+                    [Status] nvarchar(1) NOT NULL,
+                    [Total] float NOT NULL,
+                    CONSTRAINT [PK_WIS_Orders] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "WIS_USER",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    FULL_NAME = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    NICK_NAME = table.Column<string>(type: "nvarchar(15)", maxLength: 15, nullable: true),
-                    PASSWORD = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    EMAIL = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    SEND_MAIL = table.Column<bool>(type: "bit", nullable: true),
-                    ROL_ID = table.Column<int>(type: "int", nullable: true),
-                    ACTIVATED_DATE = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    USER_ACTIVATES = table.Column<int>(type: "int", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_USER", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_USER', N'U') IS NULL
+                CREATE TABLE [WIS_USER] (
+                    [Id] int NOT NULL IDENTITY,
+                    [FULL_NAME] nvarchar(50) NULL,
+                    [NICK_NAME] nvarchar(15) NULL,
+                    [PASSWORD] nvarchar(50) NULL,
+                    [EMAIL] nvarchar(50) NULL,
+                    [SEND_MAIL] bit NULL,
+                    [ROL_ID] int NULL,
+                    [ACTIVATED_DATE] datetime2 NULL,
+                    [USER_ACTIVATES] int NULL,
+                    CONSTRAINT [PK_WIS_USER] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "WIS_WorkLog",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    EmpresaId = table.Column<int>(type: "int", nullable: true),
-                    CorrelatorId = table.Column<string>(type: "nvarchar(250)", maxLength: 250, nullable: false),
-                    LogDate = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    IdOrder = table.Column<string>(type: "nvarchar(25)", maxLength: 25, nullable: false),
-                    Descr = table.Column<string>(type: "nvarchar(250)", maxLength: 250, nullable: false),
-                    UserId = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    IdSupplier = table.Column<string>(type: "nchar(10)", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_WorkLog", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_WorkLog', N'U') IS NULL
+                CREATE TABLE [WIS_WorkLog] (
+                    [Id] int NOT NULL IDENTITY,
+                    [EmpresaId] int NULL,
+                    [CorrelatorId] nvarchar(250) NOT NULL,
+                    [LogDate] datetime2 NOT NULL,
+                    [IdOrder] nvarchar(25) NOT NULL,
+                    [Descr] nvarchar(250) NOT NULL,
+                    [UserId] nvarchar(50) NOT NULL,
+                    [IdSupplier] nchar(10) NULL,
+                    CONSTRAINT [PK_WIS_WorkLog] PRIMARY KEY ([Id])
+                );
+                """);
         }
 
         /// <inheritdoc />
