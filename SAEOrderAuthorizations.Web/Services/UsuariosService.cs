@@ -50,7 +50,6 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
                 FullName = u.FullName ?? string.Empty,
                 NickName = u.NickName ?? string.Empty,
                 Email = u.Email,
-                SendMail = u.SendMail ?? false,
                 RolId = u.RolId ?? 0,
                 Estado = u.Estado
             })
@@ -125,7 +124,6 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
                 NickName = nick,
                 Password = clave,
                 Email = email,
-                SendMail = datos.SendMail,
                 RolId = datos.RolId,
                 Estado = datos.Estado,
                 ActivatedDate = DateTime.Now,
@@ -148,7 +146,6 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
             u.FullName = nombre;
             u.NickName = nick;
             u.Email = email;
-            u.SendMail = datos.SendMail;
             u.RolId = datos.RolId;
             u.Estado = datos.Estado;
             if (clave is not null) u.Password = clave;
@@ -228,8 +225,6 @@ public class UsuarioDatos
 
     [EmailAddress(ErrorMessage = "Correo no válido."), StringLength(50, ErrorMessage = "Máximo 50 caracteres.")]
     public string? Email { get; set; }
-
-    public bool SendMail { get; set; }
 
     [Range(1, int.MaxValue, ErrorMessage = "Selecciona un rol.")]
     public int RolId { get; set; }

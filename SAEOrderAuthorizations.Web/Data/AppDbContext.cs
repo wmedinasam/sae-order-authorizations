@@ -87,7 +87,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.NickName).HasColumnName("NICK_NAME").HasMaxLength(15);
             e.Property(x => x.Password).HasColumnName("PASSWORD").HasMaxLength(50);
             e.Property(x => x.Email).HasColumnName("EMAIL").HasMaxLength(50);
-            e.Property(x => x.SendMail).HasColumnName("SEND_MAIL");
             e.Property(x => x.RolId).HasColumnName("ROL_ID");
             e.Property(x => x.ActivatedDate).HasColumnName("ACTIVATED_DATE");
             e.Property(x => x.UserActivates).HasColumnName("USER_ACTIVATES");

@@ -471,10 +471,6 @@ namespace SAEOrderAuthorizations.Web.Migrations
                         .HasColumnType("int")
                         .HasColumnName("ROL_ID");
 
-                    b.Property<bool?>("SendMail")
-                        .HasColumnType("bit")
-                        .HasColumnName("SEND_MAIL");
-
                     b.Property<int?>("UserActivates")
                         .HasColumnType("int")
                         .HasColumnName("USER_ACTIVATES");

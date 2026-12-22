@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
@@ -243,7 +242,7 @@ public class LicenciaService(IDbContextFactory<AppDbContext> dbFactory, IMemoryC
 
     private static int Dias(TimeSpan intervalo) => (int)Math.Ceiling(intervalo.TotalDays);
 
-    private static string Fecha(DateTimeOffset fecha) => fecha.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    private static string Fecha(DateTimeOffset fecha) => FormatoFecha.Fecha(fecha);
 
     private static async Task<byte[]?> LeerAsync(Stream contenido)
     {

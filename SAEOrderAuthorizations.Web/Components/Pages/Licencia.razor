@@ -132,7 +132,7 @@
         }
     }
 
-    private static string Fecha(DateTimeOffset fecha) => fecha.ToLocalTime().ToString("dd/MM/yyyy");
+    private static string Fecha(DateTimeOffset fecha) => FormatoFecha.Fecha(fecha);
 
     // El estado siempre se muestra con texto; el color solo refuerza.
     private static string TipoBadge(EstadoLicencia estado) => estado switch
