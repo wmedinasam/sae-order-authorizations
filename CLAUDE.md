@@ -14,7 +14,7 @@ Reglas:
 - Todo el SQL del proyecto nuevo va con **EF Core y migraciones**; nada de SQL armado con strings.
 - La BD `ORDENES_COMPRA` **ya existe**: nunca sobrescribirla ni recrearla. `Program.cs` ejecuta `Database.MigrateAsync()` (crea la BD solo si no existe y aplica solo migraciones pendientes). Las migraciones sobre tablas legacy existentes deben ir con guardas (`IF OBJECT_ID(...) IS NULL`) o baseline manual en `__EFMigrationsHistory`; sin DDL destructivo.
 - Cadena de conexión `ConnectionStrings:Default`: `appsettings.json` lleva servidor/BD/usuario **sin contraseña**; la contraseña va en **User Secrets** (dev) o en la variable `ConnectionStrings__Default` (prod).
-- No hacer commits salvo que el usuario lo pida. Rama de trabajo: `1-upgrade-to-web`.
+- No hacer commits salvo que el usuario lo pida. Rama principal: `main`. Cada cambio va en una rama enlazada a un issue (`gh issue develop <n> --base main`) y entra a `main` por PR. Las ramas integradas se borran (local y GitHub).
 
 ## Comandos
 
@@ -23,16 +23,19 @@ dotnet build SAEOrderAuthorizations.Web.slnx
 dotnet run --project SAEOrderAuthorizations.Web
 dotnet ef migrations add <Nombre> --project SAEOrderAuthorizations.Web
 dotnet ef database update --project SAEOrderAuthorizations.Web
-dotnet test SAEOrderAuthorizations.Web.slnx --filter <Nombre>   # aún no hay proyecto de tests
+dotnet test SAEOrderAuthorizations.Web.slnx --filter <Nombre>
 ```
 
 Legacy: solo Windows + Visual Studio; sin tests, linter ni CI. Depende de `Newtonsoft.Json 12.0.3` vía `..\packages\` (no versionada).
 
 ## Estado del proyecto nuevo
 
-`Data/AppDbContext.cs` mapea las 7 tablas legacy de `ORDENES_COMPRA` (`EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USER`, `WIS_CONFIGURATION`, `WIS_Orders`, `WIS_WorkLog`) con entidades en `Data/Entities/`. La migración `InicialLegacy` crea esas tablas y `AgregarSemillaLegacy` inserta la semilla del script maestro (rol Admin, usuario `administrador` y 4 claves de correo vacías). `SemillaEmpresa` agrega la empresa 01 (`DB_SAE` = `SAE80Empre01`, sufijo `01`) y la asocia al rol Admin en `ROL_EMPRESA`. Ambas se aplicaron sobre una BD vacía. Ya implementado: autenticación por cookie, páginas de administración y de órdenes (la contraseña sigue en claro, ver deuda temporal). Pendiente: vistas y SPs legacy (`WIS_viewLogView`, `Sp_GetOrders`, `Sp_OrderHeader`, `Sp_OrderDetail`; las órdenes hoy se leen con consultas parametrizadas en `OrdenesService`) y correo.
+`Data/AppDbContext.cs` mapea las 7 tablas legacy de `ORDENES_COMPRA` (`EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USER`, `WIS_CONFIGURATION`, `WIS_Orders`, `WIS_WorkLog`) con entidades en `Data/Entities/`. La migración `InicialLegacy` crea esas tablas y `AgregarSemillaLegacy` inserta la semilla del script maestro (rol Admin, usuario `administrador` y claves de correo vacías). `SemillaEmpresa` agrega la empresa 01 (`DB_SAE` = `SAE80Empre01`, sufijo `01`) y la asocia a los roles Admin y Aprobador en `ROL_EMPRESA`.
+- **Migraciones idempotentes:** cada `CREATE` tiene guarda (`OBJECT_ID`, `sys.indexes`, `COL_LENGTH`) y cada semilla se busca por clave natural (`NICK_NAME`, `Nombre`, `KEY`), nunca por Id fijo. Así la cadena corre sobre BD inexistente, vacía o legacy ya poblada. Repetirla no duplica filas. El modelo EF ya no tiene `HasData`: las semillas viven solo en migraciones.
+- Los usuarios de prueba `operador` y `aprobador` no se siembran en migraciones: están en `Scripts/dev-usuarios-prueba.sql` (solo dev).
+- Ya implementado: autenticación por cookie, páginas de administración, órdenes, multimoneda, matriz de aprobación y correo (la contraseña sigue en claro, ver deuda temporal). Pendiente: vistas y SPs legacy (`WIS_viewLogView`, `Sp_GetOrders`, `Sp_OrderHeader`, `Sp_OrderDetail`; las órdenes hoy se leen con consultas parametrizadas en `OrdenesService`).
 - El script maestro es la fuente de verdad del esquema; los `SCRIPTS/TABLE/*.sql` apuntan a `SAE70Empre01` y no coinciden (p. ej. `WIS_USER` usa `ROL` ahí, `ROL_ID` en el maestro).
-- Una BD legacy con tablas ya existentes no puede correr `InicialLegacy` tal cual: fallaría al crear tablas. Antes de aplicarla ahí, marcarla como aplicada en `__EFMigrationsHistory` o añadir guardas.
+- Una BD legacy con tablas ya existentes se migra con la cadena normal (`dotnet ef database update`): las migraciones tienen guardas y no duplican datos. Probado sobre el script maestro y sobre BD vacía.
 
 ## Arquitectura del legacy (lo que hay que portar)
 
@@ -78,6 +81,14 @@ Una BD propia `ORDENES_COMPRA` (tablas `EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USE
 - Títulos de pestaña con `Components/Shared/TituloPagina.razor` (`Texto · NombreEmpresa`); no usar `PageTitle` literal.
 - `UseStaticFiles()` va antes de `UseAuthentication()` para que los assets de marca sean públicos; el resto de rutas sigue protegido.
 
+## Sistema de UI
+
+- Componentes compartidos en `Components/Shared/`: `PaginaEncabezado` (título + acciones, sin caja), `EstadoBadge` (activo/inactivo/pendiente/autorizada/rechazada, siempre con texto), `EstadoVacio` (fila vacía de tabla), `Icono` (SVG inline; lo usan `IconButton` y `NavMenu`).
+- Páginas de lista: `PaginaEncabezado` → `.wis-toolbar` (filtros, `.wis-check`) → alerta (`.wis-alert-ok` / `.wis-alert-error`) → `.wis-card.wis-seccion-tabla` con `.wis-table.wis-table--cards` (en móvil se apila; cada `td` lleva `data-label`). Acciones de fila dentro de `.wis-acciones`; formularios de modal usan `.wis-form-acciones`.
+- `wwwroot/app.js` (sin interop): menú móvil (`data-nav-open` en `.wis-app`), trampa de foco en `.wis-modal`, mostrar contraseña (`data-toggle-password`) y `aria-busy` en formularios con `data-busy-on-submit`.
+- Movimiento solo dentro de `@media (prefers-reduced-motion: no-preference)`. Colores semánticos y `--wis-on-solid`/`--wis-overlay` en `app.css`; no hardcodear colores.
+- Bootstrap se eliminó (no se usaba).
+
 ## Menú y autorización por rol (proyecto nuevo)
 
 - Política `Administrador` = claim `EsAdministrador` = `True` (lo emite `Login.razor` desde `Rol.EsAdministrador`). Las páginas de administración (`Empresas`, `Usuarios`, `Roles`, `Configuracion`) llevan `[Authorize(Policy = "Administrador")]`. Un usuario sin permiso va a `/acceso-denegado`.
@@ -86,7 +97,7 @@ Una BD propia `ORDENES_COMPRA` (tablas `EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USE
 - Usuario o rol desactivados: `SesionService.EsActivaAsync` se consulta en cada petición (`OnValidatePrincipal` de la cookie) y cada minuto por circuito (`RevalidacionSesionProvider`). `ProcesarAsync` también valida usuario, rol y empresa activos.
 - `Routes.razor` usa `AuthorizeRouteView`; el `NotAuthorized` lo maneja `Components/Shared/RedirigirAcceso.razor`.
 - El menú oculta los enlaces de administración, pero la protección real está en la política de cada página.
-- Usuarios de prueba (dev, contraseña `123` en claro): `admin` (rol Admin, acceso total) y `operador` (rol Operador, sin acceso a módulos de administración). Ambos asignados a la empresa 01 en `ROL_EMPRESA`. Migración `SemillaOperador`.
+- Usuarios de prueba (dev, contraseña `123` en claro): `admin` (rol Admin, acceso total, sembrado por migración) y `operador` (rol Operador, sin acceso a módulos de administración). `operador` y `aprobador` se crean con `Scripts/dev-usuarios-prueba.sql`, a mano y solo en dev.
 
 ## Órdenes y autorización (proyecto nuevo)
 
@@ -96,14 +107,33 @@ Una BD propia `ORDENES_COMPRA` (tablas `EMPRESA`, `ROL`, `ROL_EMPRESA`, `WIS_USE
 - PopUp en `Components/Orders/OrdenModal.razor` (pestañas Partidas e Historial). Es Interactive Server; el resto de páginas siguen SSR.
 - Datos de prueba de SAE: `SAEOrderAuthorizations.Web/Scripts/dev-ordenes-prueba.sql`, se ejecuta a mano y solo en dev.
 
+- Refresco automático: `Services/OrdenesMonitor.cs` (singleton `BackgroundService`) avisa cada `OrdenesRefreshSegundos` (clave de `WIS_CONFIGURATION`, default 30 s, mínimo 5; se lee en cada ciclo) y cada lista abierta recarga su empresa sin reiniciar la página ni cerrar la orden abierta. Después de avisar, el mismo ciclo llama `SolicitudAprobacionService.ProcesarPendientesAsync`.
+
+## Multimoneda (órdenes)
+
+- SAE guarda todos los montos en la moneda principal de la empresa (`NUM_MONED` 1: GTQ o MXN). Cada documento trae `COMPO.NUM_MONED` y `COMPO.TIPCAMB`. El monto en la moneda del documento es `CAN_TOT / TIPCAMB` (`Monto.EnMonedaDocumento`, `Services/OrdenesModels.cs`). `TIPCAMB` nulo o 0 no convierte.
+- En partidas se convierten `PREC`, `TOTIMP4` y `TOT_PARTIDA`. `DESCU` es porcentaje y no se convierte.
+- Sin `NUM_MONED` se asume la moneda principal (`ISNULL(NUM_MONED, 1)`). La clave de moneda sale de `MONED` (`CVE_MONED`, o `DESCR` si está vacía).
+- Las consultas de SAE van en `SaeTablas.Nombre(empresa, tabla)` (valida BD y sufijo). Nunca concatenar nombres a mano.
+
+## Matriz de aprobación (proyecto nuevo)
+
+- Tablas `WIS_APPROVAL_MATRIX` (reglas por empresa, moneda `NumMoneda`, rango `MontoDesde`/`MontoHasta` sin tope si es null, correos) y `WIS_APPROVAL_REQUEST` (una fila por orden: `Enviada`, `Intentos`, `Error`; índice único `EmpresaId`+`IdOrder`).
+- Solo el administrador la administra en `/matriz-aprobacion` (`Components/Pages/MatrizAprobacion.razor`, `Services/MatrizAprobacionService.cs`). Baja lógica con `Estado`.
+- Coincidencia: misma moneda y total dentro del rango, extremos incluidos. Se envía a la unión de los correos que coinciden (sin duplicados). Sin coincidencia, va a `MailTo`. Lógica pura en `MatrizAprobacionService.DestinatariosPara`, con pruebas en `MatrizAprobacionTests`.
+- La solicitud se reclama (fila creada) antes de enviar. Tras 3 fallos la orden queda con su error y no se reintenta. No se envía en modo solo lectura ni sin SMTP válido.
+- Las órdenes que ya estaban pendientes al migrar (`AgregarMatrizAprobacion`) se marcan como notificadas: no sale una ráfaga de correos.
+- Plantilla de la solicitud: clave `MailBodySolicitud` en Configuración → Correo. Si no existe, se usa `CorreoOrdenService.PlantillaSolicitud`. Sin `Reply-To`; el remitente visible es "Sistema de órdenes".
+- Un solo aprobador por orden: `WIS_ORDER_LOCK` (índice único `EmpresaId`+`IdOrder`). Al abrir el PopUp se reserva (`OrdenesService.ReservarAsync`, TTL 5 min, latido cada minuto desde `OrdenModal`); otro aprobador ve "En revisión por X" en solo lectura. `ProcesarAsync` exige la reserva vigente del usuario y la borra al terminar; al cerrar el modal se libera.
+
 ## Correo de autorización (proyecto nuevo)
 
 - Claves en `WIS_CONFIGURATION`, editadas en Configuración → Correo (no en la tabla genérica): `MailHost`, `MailPort` (465 SSL, otro STARTTLS), `MailUser` (cuenta SMTP que autentica), `MailPassword` (contraseña de aplicación, nunca sale a la UI), `MailTo` (destinatario), `MailToCC` (copias separadas por coma o punto y coma), `MailBody` (plantilla HTML con etiquetas). `MailSubject` queda oculta y sin uso.
 - Remitente: Gmail/Outlook reescriben el *De* a la cuenta SMTP, así que el correo sale como `Nombre del usuario <MailUser>` y el Reply-To es el correo del usuario que autorizó o rechazó.
 - `Services/CorreoOrdenService.cs` envía con MailKit. Nunca lanza: un fallo no revierte la orden; el motivo se muestra en pantalla.
-- Etiquetas visibles (`CorreoOrdenService.Marcadores`): `{Número de Orden de Compra}`, `{Empresa}` (empresa dueña de la orden, no la de la sesión), `{Estado de la Orden}`, `{Usuario que Procesó}`, `{Observación}`, `{Proveedor}`, `{Total de la Orden}`, `{Fecha de la Orden}`, `{Fecha de Resolución}`. El nombre visible es el de negocio; el campo de origen va en el comentario de `DatosCorreo`.
+- Etiquetas visibles (`CorreoOrdenService.Marcadores`): `{Número de Orden de Compra}`, `{Empresa}` (empresa dueña de la orden, no la de la sesión), `{Estado de la Orden}` (Aprobada, Rechazada o Pendiente), `{Usuario que Procesó}`, `{Observación}`, `{Proveedor}`, `{Moneda}` y `{Total de la Orden}` (en la moneda del documento), `{Fecha de la Orden}`, `{Fecha de Resolución}`. El nombre visible es el de negocio; el campo de origen va en el comentario de `DatosCorreo`.
 - La plantilla admite HTML libre. Se sanea con `HtmlSanitizer` (lista blanca de etiquetas y atributos; sin scripts, formularios ni iframes). Las imágenes van por URL pública (`<img src="https://…">`). Los valores se codifican antes de insertarse. La vista previa es un `iframe sandbox`.
-- Las plantillas de texto plano heredadas siguen funcionando; la migración `RenombrarEtiquetasCorreo` convierte las etiquetas antiguas.
+- Las plantillas de texto plano heredadas siguen funcionando; la migración `RenombrarEtiquetasCorreo` convierte las etiquetas antiguas. `AgregarEtiquetaMoneda` agrega `{Moneda}` a la plantilla de resultado guardada.
 
 ## Módulos de administración (proyecto nuevo)
 
