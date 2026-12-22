@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build SAEOrderAuthorizations.Web.slnx -c Release
+
+      - name: Test
+        run: dotnet test SAEOrderAuthorizations.Web.slnx -c Release --no-build
+
+      - name: Exigir versión nueva y entrada en CHANGELOG
+        run: |
+          CSPROJ=SAEOrderAuthorizations.Web/SAEOrderAuthorizations.Web.csproj
+          NUEVA=$(grep -oP '<Version>\K[^<]+' "$CSPROJ")
+          BASE=$(git show origin/main:"$CSPROJ" | grep -oP '<Version>\K[^<]+')
+          MAYOR=$(printf '%s\n%s\n' "$BASE" "$NUEVA" | sort -V | tail -n 1)
+          if [ "$NUEVA" = "$BASE" ] || [ "$MAYOR" != "$NUEVA" ]; then
+            echo "::error::<Version> ($NUEVA) debe ser mayor que la de main ($BASE). Sube la versión en $CSPROJ."
+            exit 1
+          fi
+          if ! grep -q "^## \[$NUEVA\]" CHANGELOG.md; then
+            echo "::error::Falta la sección ## [$NUEVA] en CHANGELOG.md."
+            exit 1
+          fi

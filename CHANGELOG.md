@@ -2,7 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [Versionado Semántico](https://semver.org/lang/es/).
 
-## [1.1.0] - 2026-12-22
+## [1.1.1] - 2026-12-22
+
+Issue: [#18](https://github.com/wmedinasam/sae-order-authorizations/issues/18)
+
+### Agregado
+
+- `README.md` con arquitectura, stack, flujo de colaboración y manual de instalación en producción (Windows con IIS y Linux con systemd).
+- Verificación de licencia documentada: datos a enviar al emisor, configuración de `Licencia:ClavePublica` y `Licencia:AppSecret`, y tabla de estados.
+- Pipeline `ci` en cada PR a `main`: compila, prueba y exige una versión mayor y su sección en este CHANGELOG.
+- Pipeline `release` al integrar en `main`: crea el tag `vX.Y.Z` y publica el ZIP con su `.sha256` como release de GitHub.
+
+### Notas de actualización
+
+- Sin cambios de comportamiento en la aplicación.
 
 Issue: [#10](https://github.com/wmedinasam/sae-order-authorizations/issues/10)
 
