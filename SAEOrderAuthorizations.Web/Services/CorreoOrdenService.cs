@@ -16,7 +16,7 @@ public record MarcadorCorreo(string Etiqueta, string Descripcion);
 
 // Datos de la orden que llegan a la plantilla. Cada uno corresponde a una etiqueta visible.
 public record DatosCorreo(string NumeroOrden, string Empresa, bool Aprobada, string Usuario, string? Comentario,
-    string? Proveedor, double Total, DateTime FechaOrden, DateTime FechaResolucion);
+    string? Proveedor, double Total, string? Moneda, DateTime FechaOrden, DateTime FechaResolucion);
 
 // Avisa por correo el resultado de autorizar o rechazar una orden. Nunca lanza: un fallo de correo no revierte la orden.
 public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogger<CorreoOrdenService> logger)
@@ -27,7 +27,8 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
     private const string EtUsuario = "{Usuario que Procesó}";       // Usuario que autorizó o rechazó
     private const string EtObservacion = "{Observación}";           // Comentario de la autorización o rechazo
     private const string EtProveedor = "{Proveedor}";               // Nombre en SAE; si SAE no responde, IdSupplier
-    private const string EtTotal = "{Total de la Orden}";           // OrdenCompra.Total
+    private const string EtMoneda = "{Moneda}";                     // Clave de la moneda del documento (p. ej. USD)
+    private const string EtTotal = "{Total de la Orden}";           // Total en la moneda del documento
     private const string EtFechaOrden = "{Fecha de la Orden}";      // OrdenCompra.OrdDate
     private const string EtFechaResolucion = "{Fecha de Resolución}"; // Momento del envío
 
@@ -39,7 +40,8 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
         new(EtUsuario, "Usuario que autorizó o rechazó"),
         new(EtObservacion, "Comentario de la autorización o rechazo"),
         new(EtProveedor, "Nombre del proveedor"),
-        new(EtTotal, "Total de la orden"),
+        new(EtMoneda, "Moneda de la orden (p. ej. USD)"),
+        new(EtTotal, "Total de la orden en su moneda"),
         new(EtFechaOrden, "Fecha en que se generó la orden"),
         new(EtFechaResolucion, "Fecha y hora de la autorización o rechazo"),
     ];
@@ -51,7 +53,7 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
           <p>La Orden de compra con número <b>{Número de Orden de Compra}</b> de la empresa <b>{Empresa}</b> ha sido <b>{Estado de la Orden}</b> por {Usuario que Procesó}.</p>
           <table cellpadding="6" cellspacing="0" border="1" style="border-collapse: collapse; border-color: #cccccc;">
             <tr><td><b>Proveedor</b></td><td>{Proveedor}</td></tr>
-            <tr><td><b>Total</b></td><td>{Total de la Orden}</td></tr>
+            <tr><td><b>Total</b></td><td>{Moneda} {Total de la Orden}</td></tr>
             <tr><td><b>Fecha de la orden</b></td><td>{Fecha de la Orden}</td></tr>
             <tr><td><b>Fecha de resolución</b></td><td>{Fecha de Resolución}</td></tr>
             <tr><td><b>Observación</b></td><td>{Observación}</td></tr>
@@ -69,6 +71,7 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
         [EtUsuario] = d.Usuario,
         [EtObservacion] = string.IsNullOrWhiteSpace(d.Comentario) ? "Sin observaciones" : d.Comentario.Trim(),
         [EtProveedor] = d.Proveedor?.Trim() ?? string.Empty,
+        [EtMoneda] = d.Moneda?.Trim() ?? string.Empty,
         [EtTotal] = d.Total.ToString("N2", CultureInfo.InvariantCulture),
         [EtFechaOrden] = d.FechaOrden.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
         [EtFechaResolucion] = d.FechaResolucion.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture),
@@ -77,7 +80,7 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
     // Solo para la vista previa de la plantilla en Configuración.
     public static IReadOnlyDictionary<string, string> ValoresEjemplo() => Valores(new DatosCorreo(
         "OC-0001", "Empresa de ejemplo", true, "Usuario de ejemplo", "Autorizada para compra urgente.",
-        "Proveedor de ejemplo", 12500.5, new DateTime(2026, 11, 17), DateTime.Now));
+        "Proveedor de ejemplo", 12500.5, "USD", new DateTime(2026, 11, 17), DateTime.Now));
 
     // Una sola pasada: un valor insertado nunca se vuelve a examinar como etiqueta.
     public static string Reemplazar(string plantilla, IReadOnlyDictionary<string, string> valores) =>
@@ -107,11 +110,12 @@ public class CorreoOrdenService(IDbContextFactory<AppDbContext> dbFactory, ILogg
     // Devuelve null si se envió; si no, el motivo (se registra en el log).
     // El correo sale como "usuario <cuenta SMTP>": Gmail/Outlook reescriben el De a la cuenta que autentica.
     // Las respuestas van al emailUsuario (Reply-To).
-    public async Task<string?> EnviarResultadoAsync(OrdenCompra orden, string nombreUsuario, string? emailUsuario, bool aprobada, string? comentario, string? proveedor)
+    // Con cabecera de SAE, proveedor, total y moneda salen del documento. Sin ella (SAE no responde), de WIS_Orders.
+    public async Task<string?> EnviarResultadoAsync(OrdenCompra orden, string nombreUsuario, string? emailUsuario, bool aprobada, string? comentario, OrdenCabeceraSae? cabecera)
     {
         var empresa = await NombreEmpresaAsync(orden.EmpresaId, orden.IdOrder);
         var datos = new DatosCorreo(orden.IdOrder, empresa, aprobada, nombreUsuario, comentario,
-            proveedor ?? orden.IdSupplier, orden.Total, orden.OrdDate, DateTime.Now);
+            cabecera?.Supplier ?? orden.IdSupplier, cabecera?.Total ?? orden.Total, cabecera?.Moneda, orden.OrdDate, DateTime.Now);
         var estado = aprobada ? "Aprobada" : "Rechazada";
 
         var error = await EnviarAsync($"Orden {orden.IdOrder} {estado} · {empresa}", datos, emailUsuario);

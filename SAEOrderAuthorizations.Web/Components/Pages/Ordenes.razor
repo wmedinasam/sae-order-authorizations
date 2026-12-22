@@ -82,7 +82,7 @@
                             </td>
                             <td data-label="Proveedor">@o.Vendor?.Trim()</td>
                             <td data-label="Fecha">@o.OrdDate.ToString("d")</td>
-                            <td data-label="Total" class="wis-num">@o.Total.ToString("N2")</td>
+                            <td data-label="Total" class="wis-num">@Monto.Formato(o.Total, o.Moneda)</td>
                             <td data-label="Observaciones">@o.Observations?.Trim()</td>
                             <td><div class="wis-acciones"><IconButton @ref="botonesConsulta[o.IdOrder.Trim()]" Icono="eye" Variante="ver" Texto="Consultar" OnClick="() => Abrir(o)" /></div></td>
                         </tr>
