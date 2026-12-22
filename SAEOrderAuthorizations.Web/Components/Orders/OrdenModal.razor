@@ -13,7 +13,7 @@
             <dl class="wis-cabecera">
                 <div><dt>Proveedor</dt><dd>@cabecera.Supplier?.Trim()</dd></div>
                 <div><dt>Fecha</dt><dd>@cabecera.DateOrder.ToString("d")</dd></div>
-                <div><dt>Total</dt><dd>@((cabecera.Total ?? 0).ToString("N2"))</dd></div>
+                <div><dt>Total</dt><dd>@Monto.Formato(cabecera.Total, cabecera.Moneda)</dd></div>
             </dl>
         }
 

@@ -11,28 +11,24 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "WIS_ORDER_LOCK",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    EmpresaId = table.Column<int>(type: "int", nullable: false),
-                    IdOrder = table.Column<string>(type: "nvarchar(25)", maxLength: 25, nullable: false),
-                    UsuarioId = table.Column<int>(type: "int", nullable: false),
-                    Expira = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Actualizado = table.Column<DateTime>(type: "datetime2", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_ORDER_LOCK", x => x.Id);
-                });
+            // La tabla y el índice van en lotes separados: SQL Server compila cada lote antes de ejecutarlo.
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_ORDER_LOCK', N'U') IS NULL
+                CREATE TABLE [WIS_ORDER_LOCK] (
+                    [Id] int NOT NULL IDENTITY,
+                    [EmpresaId] int NOT NULL,
+                    [IdOrder] nvarchar(25) NOT NULL,
+                    [UsuarioId] int NOT NULL,
+                    [Expira] datetime2 NOT NULL,
+                    [Actualizado] datetime2 NOT NULL,
+                    CONSTRAINT [PK_WIS_ORDER_LOCK] PRIMARY KEY ([Id])
+                );
+                """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_WIS_ORDER_LOCK_EmpresaId_IdOrder",
-                table: "WIS_ORDER_LOCK",
-                columns: new[] { "EmpresaId", "IdOrder" },
-                unique: true);
+            migrationBuilder.Sql("""
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_WIS_ORDER_LOCK_EmpresaId_IdOrder' AND object_id = OBJECT_ID(N'dbo.WIS_ORDER_LOCK'))
+                CREATE UNIQUE INDEX [IX_WIS_ORDER_LOCK_EmpresaId_IdOrder] ON [WIS_ORDER_LOCK] ([EmpresaId], [IdOrder]);
+                """);
         }
 
         /// <inheritdoc />

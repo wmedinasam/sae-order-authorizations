@@ -11,21 +11,18 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "WIS_BRANDING",
-                columns: table => new
-                {
-                    Slot = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    Contenido = table.Column<byte[]>(type: "varbinary(max)", nullable: true),
-                    TipoMime = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
-                    NombreArchivo = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: true),
-                    Actualizado = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Estado = table.Column<bool>(type: "bit", nullable: false, defaultValue: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_WIS_BRANDING", x => x.Slot);
-                });
+            migrationBuilder.Sql("""
+                IF OBJECT_ID(N'dbo.WIS_BRANDING', N'U') IS NULL
+                CREATE TABLE [WIS_BRANDING] (
+                    [Slot] nvarchar(20) NOT NULL,
+                    [Contenido] varbinary(max) NULL,
+                    [TipoMime] nvarchar(50) NULL,
+                    [NombreArchivo] nvarchar(255) NULL,
+                    [Actualizado] datetime2 NOT NULL,
+                    [Estado] bit NOT NULL DEFAULT CAST(1 AS bit),
+                    CONSTRAINT [PK_WIS_BRANDING] PRIMARY KEY ([Slot])
+                );
+                """);
         }
 
         /// <inheritdoc />

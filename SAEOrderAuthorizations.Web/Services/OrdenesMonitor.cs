@@ -3,7 +3,8 @@ using SAEOrderAuthorizations.Web.Data;
 
 namespace SAEOrderAuthorizations.Web.Services;
 
-// Cada ciclo avisa a las listas de órdenes abiertas para que recarguen. El intervalo sale de WIS_CONFIGURATION.
+// Cada ciclo avisa a las listas de órdenes abiertas para que recarguen y pide aprobación de las órdenes pendientes nuevas.
+// El intervalo sale de WIS_CONFIGURATION.
 // Singleton a propósito (no termina en Service): un solo temporizador para toda la app, no uno por usuario.
 public class OrdenesMonitor(IServiceScopeFactory scopes, ILogger<OrdenesMonitor> logger) : BackgroundService
 {
@@ -20,6 +21,21 @@ public class OrdenesMonitor(IServiceScopeFactory scopes, ILogger<OrdenesMonitor>
             // Se lee en cada ciclo: cambiar el intervalo en Configuración aplica sin reiniciar la app.
             await Task.Delay(TimeSpan.FromSeconds(await LeerIntervaloAsync(stoppingToken)), stoppingToken);
             Notificar();
+            // Después de avisar a las listas: un envío SMTP lento no retrasa la pantalla.
+            await ProcesarSolicitudesAsync(stoppingToken);
+        }
+    }
+
+    private async Task ProcesarSolicitudesAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<SolicitudAprobacionService>().ProcesarPendientesAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "No se pudieron procesar las solicitudes de aprobación.");
         }
     }
 

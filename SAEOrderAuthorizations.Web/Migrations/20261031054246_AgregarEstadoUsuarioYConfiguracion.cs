@@ -10,68 +10,16 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<bool>(
-                name: "ESTADO",
-                table: "WIS_USER",
-                type: "bit",
-                nullable: false,
-                defaultValue: true);
+            // Con guarda: una BD legacy no tiene ESTADO. El default 1 deja activas las filas existentes.
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'dbo.WIS_USER', N'ESTADO') IS NULL
+                    ALTER TABLE WIS_USER ADD ESTADO bit NOT NULL DEFAULT CAST(1 AS bit);
+                """);
 
-            migrationBuilder.AddColumn<bool>(
-                name: "ESTADO",
-                table: "WIS_CONFIGURATION",
-                type: "bit",
-                nullable: false,
-                defaultValue: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_CONFIGURATION",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_CONFIGURATION",
-                keyColumn: "Id",
-                keyValue: 2,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_CONFIGURATION",
-                keyColumn: "Id",
-                keyValue: 3,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_CONFIGURATION",
-                keyColumn: "Id",
-                keyValue: 4,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_USER",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_USER",
-                keyColumn: "Id",
-                keyValue: 2,
-                column: "ESTADO",
-                value: true);
-
-            migrationBuilder.UpdateData(
-                table: "WIS_USER",
-                keyColumn: "Id",
-                keyValue: 3,
-                column: "ESTADO",
-                value: true);
+            migrationBuilder.Sql("""
+                IF COL_LENGTH(N'dbo.WIS_CONFIGURATION', N'ESTADO') IS NULL
+                    ALTER TABLE WIS_CONFIGURATION ADD ESTADO bit NOT NULL DEFAULT CAST(1 AS bit);
+                """);
         }
 
         /// <inheritdoc />

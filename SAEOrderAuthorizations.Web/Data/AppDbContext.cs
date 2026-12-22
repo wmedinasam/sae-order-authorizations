@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Marca> Marcas => Set<Marca>();
     public DbSet<Licencia> Licencias => Set<Licencia>();
     public DbSet<InstalacionLicencia> Instalaciones => Set<InstalacionLicencia>();
+    public DbSet<ReglaAprobacion> ReglasAprobacion => Set<ReglaAprobacion>();
+    public DbSet<SolicitudAprobacion> SolicitudesAprobacion => Set<SolicitudAprobacion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,7 +56,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Direccion).HasMaxLength(50);
             e.Property(x => x.DbSae).HasColumnName("DB_SAE").HasMaxLength(50);
             e.Property(x => x.Sufijo).HasMaxLength(10);
-            e.HasData(new Empresa { Id = 1, Nombre = "Empresa 01", DbSae = "SAE80Empre01", Sufijo = "01", Estado = true });
         });
 
         modelBuilder.Entity<Rol>(e =>
@@ -63,10 +64,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Nombre).HasMaxLength(50);
             e.Property(x => x.Descripcion).HasMaxLength(50);
             e.Property(x => x.EsAdministrador).HasColumnName("EsAdministrador");
-            e.HasData(
-                new Rol { Id = 1, Nombre = "Admin", Descripcion = "Administrador", EsAdministrador = true, Estado = true },
-                new Rol { Id = 2, Nombre = "Operador", Descripcion = "Operador", EsAdministrador = false, Estado = true },
-                new Rol { Id = 3, Nombre = "Aprobador", Descripcion = "Aprobador de órdenes", EsAdministrador = false, Estado = true });
         });
 
         // Legacy no define clave primaria en ROL_EMPRESA; se usa la pareja como clave compuesta.
@@ -74,10 +71,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("ROL_EMPRESA");
             e.HasKey(x => new { x.RolId, x.EmpresaId });
-            e.HasData(
-                new RolEmpresa { RolId = 1, EmpresaId = 1 },
-                new RolEmpresa { RolId = 2, EmpresaId = 1 },
-                new RolEmpresa { RolId = 3, EmpresaId = 1 });
         });
 
         modelBuilder.Entity<Usuario>(e =>
@@ -93,22 +86,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.UserActivates).HasColumnName("USER_ACTIVATES");
             e.Property(x => x.Estado).HasColumnName("ESTADO").HasDefaultValue(true);
             // Contraseña en claro (temporal). El script maestro traía el cifrado AES legacy.
-            e.HasData(
-                new Usuario
-                {
-                    Id = 1, FullName = "administrador", NickName = "admin", Password = "123",
-                    Email = "admin@admin.com", SendMail = false, RolId = 1, ActivatedDate = new DateTime(2026, 10, 31), UserActivates = 1, Estado = true
-                },
-                new Usuario
-                {
-                    Id = 2, FullName = "operador", NickName = "operador", Password = "123",
-                    Email = "operador@admin.com", SendMail = false, RolId = 2, ActivatedDate = new DateTime(2026, 10, 31), UserActivates = 1, Estado = true
-                },
-                new Usuario
-                {
-                    Id = 3, FullName = "aprobador", NickName = "aprobador", Password = "123",
-                    Email = "aprobador@admin.com", SendMail = false, RolId = 3, ActivatedDate = new DateTime(2026, 10, 31), UserActivates = 1, Estado = true
-                });
         });
 
         modelBuilder.Entity<Configuracion>(e =>
@@ -117,11 +94,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Key).HasColumnName("KEY").HasMaxLength(25);
             e.Property(x => x.Value).HasColumnName("VALUE").HasColumnType("nvarchar(max)");
             e.Property(x => x.Estado).HasColumnName("ESTADO").HasDefaultValue(true);
-            e.HasData(
-                new Configuracion { Id = 1, Key = "MailUser", Value = "", Estado = true },
-                new Configuracion { Id = 2, Key = "MailPassword", Value = "", Estado = true },
-                new Configuracion { Id = 3, Key = "MailSubject", Value = "", Estado = true },
-                new Configuracion { Id = 4, Key = "MailBody", Value = "", Estado = true });
         });
 
         modelBuilder.Entity<OrdenCompra>(e =>
@@ -139,6 +111,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("WIS_ORDER_LOCK");
             e.Property(x => x.IdOrder).HasMaxLength(25).IsRequired();
             // El índice único es lo que hace atómica la reserva entre aprobadores concurrentes.
+            e.HasIndex(x => new { x.EmpresaId, x.IdOrder }).IsUnique();
+        });
+
+        modelBuilder.Entity<ReglaAprobacion>(e =>
+        {
+            e.ToTable("WIS_APPROVAL_MATRIX");
+            e.Property(x => x.MontoDesde).HasColumnType("decimal(18,2)");
+            e.Property(x => x.MontoHasta).HasColumnType("decimal(18,2)");
+            e.Property(x => x.Destinatarios).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Estado).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<SolicitudAprobacion>(e =>
+        {
+            e.ToTable("WIS_APPROVAL_REQUEST");
+            e.Property(x => x.IdOrder).HasMaxLength(25).IsRequired();
+            e.Property(x => x.Error).HasMaxLength(500);
+            // El índice único impide que una orden tenga dos solicitudes, aunque dos ciclos se crucen.
             e.HasIndex(x => new { x.EmpresaId, x.IdOrder }).IsUnique();
         });
 

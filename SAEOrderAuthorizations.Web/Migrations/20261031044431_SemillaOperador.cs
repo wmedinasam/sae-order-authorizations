@@ -11,20 +11,7 @@ namespace SAEOrderAuthorizations.Web.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.InsertData(
-                table: "ROL",
-                columns: new[] { "Id", "Descripcion", "EsAdministrador", "Estado", "Nombre" },
-                values: new object[] { 2, "Operador", false, true, "Operador" });
-
-            migrationBuilder.InsertData(
-                table: "ROL_EMPRESA",
-                columns: new[] { "EmpresaId", "RolId" },
-                values: new object[] { 1, 2 });
-
-            migrationBuilder.InsertData(
-                table: "WIS_USER",
-                columns: new[] { "Id", "ACTIVATED_DATE", "EMAIL", "FULL_NAME", "NICK_NAME", "PASSWORD", "ROL_ID", "SEND_MAIL", "USER_ACTIVATES" },
-                values: new object[] { 2, new DateTime(2026, 10, 31, 0, 0, 0, 0, DateTimeKind.Unspecified), "operador@admin.com", "operador", "operador", "123", 2, false, 1 });
+            // Sin datos de producción. El rol Operador y sus usuarios de prueba están en Scripts/dev-usuarios-prueba.sql (solo dev).
         }
 
         /// <inheritdoc />
