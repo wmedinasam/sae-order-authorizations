@@ -4,6 +4,10 @@ name: release
 on:
   push:
     branches: [main]
+    # Documentación y cambios de workflow no generan release (evita runs en rojo sin versión nueva).
+    paths-ignore:
+      - '**.md'
+      - '.github/**'
 
 permissions:
   contents: write
