@@ -40,7 +40,8 @@
         }
 
         <div class="wis-form-acciones">
-            <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Deshabilitado="@guardando" />
+            <IconButton Icono="x" Variante="cerrar" Texto="Cerrar" MostrarTexto="true" OnClick="OnCerrar" />
+            <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Ocupado="@guardando" />
         </div>
     </form>
 </WisModal>

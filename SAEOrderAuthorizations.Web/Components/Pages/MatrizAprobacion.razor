@@ -7,12 +7,13 @@
 @using SAEOrderAuthorizations.Web.Services
 @inject EmpresasService EmpresasSvc
 @inject MatrizAprobacionService MatrizSvc
+@inject NotificacionService Notificaciones
 
 <TituloPagina Texto="Matriz de aprobación" />
 
 <section class="wis-container">
     <PaginaEncabezado Titulo="Matriz de aprobación" Subtitulo="A qué correos llega la solicitud de aprobación, según la moneda y el monto de la orden.">
-        <IconButton Icono="plus" Variante="agregar" Texto="Nueva regla" MostrarTexto="true" OnClick="Nueva" Deshabilitado="@(empresaId is null)" />
+        <BotonAgregar Texto="Nueva regla" OnClick="Nueva" Deshabilitado="@(empresaId is null)" />
     </PaginaEncabezado>
 
     <div class="wis-toolbar">
@@ -35,10 +36,6 @@
     {
         <div class="wis-alert-error wis-mb-5" role="alert">@mensaje</div>
     }
-    @if (!string.IsNullOrEmpty(confirmacion))
-    {
-        <div class="wis-alert-ok wis-mb-5" role="status">@confirmacion</div>
-    }
 
     <div class="wis-card wis-seccion-tabla">
         <div class="wis-tabla-wrap">
@@ -48,7 +45,8 @@
                         <th>Moneda</th>
                         <th>Desde</th>
                         <th>Hasta</th>
-                        <th>Correos</th>
+                        <th>Aprobadores</th>
+                        <th>CC</th>
                         <th>Estado</th>
                         <th><span class="wis-sr-only">Acciones</span></th>
                     </tr>
@@ -60,7 +58,8 @@
                             <td data-label="Moneda">@EtiquetaMoneda(r.NumMoneda)</td>
                             <td data-label="Desde" class="wis-num">@r.MontoDesde.ToString("N2")</td>
                             <td data-label="Hasta" class="wis-num">@(r.MontoHasta is { } hasta ? hasta.ToString("N2") : "Sin tope")</td>
-                            <td data-label="Correos">@r.Destinatarios</td>
+                            <td data-label="Aprobadores">@r.Destinatarios</td>
+                            <td data-label="CC">@(string.IsNullOrWhiteSpace(r.Copias) ? "—" : r.Copias)</td>
                             <td data-label="Estado"><EstadoBadge Tipo="@(r.Estado ? "activo" : "inactivo")" Texto="@(r.Estado ? "Activa" : "Inactiva")" /></td>
                             <td>
                                 <div class="wis-acciones">
@@ -79,7 +78,7 @@
                     }
                     @if (reglas.Count == 0 && string.IsNullOrEmpty(mensaje))
                     {
-                        <EstadoVacio Columnas="6" Mensaje="No hay reglas para esta empresa. Sin regla, la solicitud va al correo general (MailTo)." />
+                        <EstadoVacio Columnas="7" Mensaje="No hay reglas para esta empresa. Sin regla, la solicitud va al correo general (MailTo)." />
                     }
                 </tbody>
             </table>
@@ -89,7 +88,7 @@
 
 @if (modelo is not null)
 {
-    <ReglaModal Modelo="modelo" Monedas="monedas" OnCerrar="Cerrar" OnGuardada="Guardada" />
+    <ReglaModal Modelo="modelo" Monedas="monedas" Aprobadores="aprobadores" OnCerrar="Cerrar" OnGuardada="Guardada" />
 }
 
 @code {
@@ -98,10 +97,10 @@
     private List<Empresa> empresas = new();
     private List<MonedaSae> monedas = new();
     private List<ReglaAprobacion> reglas = new();
+    private List<AprobadorOpcion> aprobadores = new();
     private int? empresaId;
     private bool mostrarInactivas;
     private string? mensaje;
-    private string? confirmacion;
     private ReglaEdicion? modelo;
 
     protected override async Task OnInitializedAsync()
@@ -110,6 +109,7 @@
         {
             var usuario = await UsuarioAsync();
             empresas = usuario is null ? new() : await EmpresasSvc.ListarAsync(usuario, false);
+            aprobadores = usuario is null ? new() : await MatrizSvc.AprobadoresAsync(usuario);
             empresaId = empresas.FirstOrDefault()?.Id;
         }
         catch (Exception ex)
@@ -125,7 +125,6 @@
     private async Task CargarAsync()
     {
         mensaje = null;
-        confirmacion = null;
         var usuario = await UsuarioAsync();
         if (usuario is null || empresaId is null)
         {
@@ -179,7 +178,7 @@
     {
         modelo = null;
         await CargarAsync();
-        confirmacion = resultado;
+        Notificaciones.Exito(resultado);
     }
 
     private async Task AlternarEstado(ReglaAprobacion r)
@@ -189,7 +188,7 @@
 
         var resultado = await MatrizSvc.CambiarEstadoAsync(usuario, r.Id, !r.Estado);
         await CargarAsync();
-        if (resultado.Exito) confirmacion = resultado.Mensaje;
+        if (resultado.Exito) Notificaciones.Exito(resultado.Mensaje);
         else mensaje = resultado.Mensaje;
     }
 }

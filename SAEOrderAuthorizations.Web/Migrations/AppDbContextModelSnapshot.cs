@@ -323,6 +323,10 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.Property<DateTime>("Actualizado")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Copias")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Destinatarios")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -478,6 +482,19 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("WIS_USER", (string)null);
+                });
+
+            modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.UsuarioEmpresa", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UsuarioId", "EmpresaId");
+
+                    b.ToTable("WIS_USER_EMPRESA", (string)null);
                 });
 #pragma warning restore 612, 618
         }

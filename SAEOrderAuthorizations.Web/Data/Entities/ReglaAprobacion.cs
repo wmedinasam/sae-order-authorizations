@@ -10,8 +10,10 @@ public class ReglaAprobacion
     public int NumMoneda { get; set; }
     public decimal MontoDesde { get; set; }
     public decimal? MontoHasta { get; set; }
-    // Correos separados por coma o punto y coma.
+    // Aprobadores que reciben la solicitud (correos de usuarios con rol Aprobador), separados por coma.
     public string Destinatarios { get; set; } = string.Empty;
+    // Copias opcionales (CC): correos libres, separados por coma o punto y coma. Pueden ser null.
+    public string? Copias { get; set; }
     public bool Estado { get; set; } = true;
     public DateTime Actualizado { get; set; }
 }

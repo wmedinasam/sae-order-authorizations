@@ -43,7 +43,7 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
         await using var db = await dbFactory.CreateDbContextAsync();
         if (!actor.EsAdministrador()) return null;
 
-        return await db.Usuarios.AsNoTracking()
+        var datos = await db.Usuarios.AsNoTracking()
             .Where(u => u.Id == id)
             .Select(u => new UsuarioDatos
             {
@@ -55,6 +55,26 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
                 Estado = u.Estado
             })
             .FirstOrDefaultAsync();
+        if (datos is null) return null;
+
+        datos.EmpresaIds = await db.UsuariosEmpresa.AsNoTracking()
+            .Where(ue => ue.UsuarioId == id)
+            .Select(ue => ue.EmpresaId)
+            .ToListAsync();
+        return datos;
+    }
+
+    // Empresas activas para el formulario de usuario (el administrador las elige al asignar un rol).
+    public async Task<List<EmpresaOpcion>> EmpresasAsignablesAsync(ClaimsPrincipal actor)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (!actor.EsAdministrador()) return new();
+
+        return await db.Empresas.AsNoTracking()
+            .Where(e => e.Estado == true)
+            .OrderBy(e => e.Nombre)
+            .Select(e => new EmpresaOpcion(e.Id, e.Nombre!.Trim()))
+            .ToListAsync();
     }
 
     public async Task<ResultadoOperacion> GuardarAsync(ClaimsPrincipal actor, int? id, UsuarioDatos datos)
@@ -78,6 +98,14 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
         if (email is not null && (email.Length > 50 || !new EmailAddressAttribute().IsValid(email)))
             return new(false, "El correo no es válido (máximo 50 caracteres).");
 
+        var empresaIds = datos.EmpresaIds.Distinct().ToList();
+        // Un rol de administrador tiene acceso a todas las empresas: no se exige asignar ninguna.
+        var esAdmin = await db.Roles.AnyAsync(r => r.Id == datos.RolId && r.EsAdministrador == true);
+        if (!esAdmin && empresaIds.Count == 0)
+            return new(false, "Asigna al menos una empresa al usuario.");
+        if (await db.Empresas.CountAsync(e => e.Estado == true && empresaIds.Contains(e.Id)) != empresaIds.Count)
+            return new(false, "Alguna de las empresas no existe o está inactiva.");
+
         // Serializable: las comprobaciones de nick y de administradores no pueden colarse entre dos peticiones.
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
 
@@ -88,9 +116,10 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
         if (await db.Usuarios.AnyAsync(u => u.Id != (id ?? 0) && u.NickName!.ToLower() == nickMinusculas))
             return new(false, "Ya existe un usuario con ese nick.");
 
+        Usuario? nuevo = null;
         if (id is null)
         {
-            db.Usuarios.Add(new Usuario
+            nuevo = new Usuario
             {
                 FullName = nombre,
                 NickName = nick,
@@ -101,7 +130,8 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
                 Estado = datos.Estado,
                 ActivatedDate = DateTime.Now,
                 UserActivates = actor.IdUsuario()
-            });
+            };
+            db.Usuarios.Add(nuevo);
         }
         else
         {
@@ -125,6 +155,13 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
         }
 
         await db.SaveChangesAsync();
+
+        // Empresas del usuario: se reemplazan sus filas de la relación. Es una tabla de asignación, no una baja.
+        var usuarioId = nuevo?.Id ?? id!.Value;
+        await db.UsuariosEmpresa.Where(ue => ue.UsuarioId == usuarioId).ExecuteDeleteAsync();
+        db.UsuariosEmpresa.AddRange(empresaIds.Select(e => new UsuarioEmpresa { UsuarioId = usuarioId, EmpresaId = e }));
+        await db.SaveChangesAsync();
+
         await tx.CommitAsync();
         return new(true, id is null ? "Usuario creado." : "Usuario actualizado.");
     }
@@ -197,5 +234,11 @@ public class UsuarioDatos
     [Range(1, int.MaxValue, ErrorMessage = "Selecciona un rol.")]
     public int RolId { get; set; }
 
+    // Empresas a las que tendrá acceso (obligatorio al asignar un rol). No es parte de la validación por atributos.
+    public List<int> EmpresaIds { get; set; } = new();
+
     public bool Estado { get; set; } = true;
 }
+
+// Empresa activa que puede asignarse a un usuario.
+public record EmpresaOpcion(int Id, string Nombre);

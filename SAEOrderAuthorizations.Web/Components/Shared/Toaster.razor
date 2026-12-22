@@ -1,0 +1,73 @@
+@* Avisos de éxito flotantes. Se desvanecen solos; el usuario también puede cerrarlos. *@
+@implements IDisposable
+@rendermode InteractiveServer
+@using SAEOrderAuthorizations.Web.Services
+@inject NotificacionService Notificaciones
+
+<div class="wis-toaster" role="status" aria-live="polite">
+    @foreach (var n in Notificaciones.Items)
+    {
+        <div class="wis-toast @(salientes.Contains(n.Id) ? "is-saliendo" : "")">
+            <Icono Nombre="check" />
+            <p>@n.Mensaje</p>
+            <IconButton Icono="x" Variante="cerrar" Texto="Cerrar aviso" OnClick="() => SalirAsync(n.Id)" />
+        </div>
+    }
+</div>
+
+@code {
+    private const int DuracionVisibleMs = 4000;
+    private const int DuracionSalidaMs = 250;
+
+    private readonly HashSet<int> salientes = new();
+    private readonly HashSet<int> conTemporizador = new();
+    private readonly CancellationTokenSource cancelacion = new();
+
+    protected override void OnInitialized() => Notificaciones.Cambio += AlCambiar;
+
+    // Llega desde el circuito que dispara el aviso: se programa la salida de los nuevos.
+    private void AlCambiar()
+    {
+        foreach (var n in Notificaciones.Items)
+        {
+            if (conTemporizador.Add(n.Id)) _ = CicloAsync(n.Id);
+        }
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CicloAsync(int id)
+    {
+        try
+        {
+            await Task.Delay(DuracionVisibleMs, cancelacion.Token);
+            await SalirAsync(id);
+        }
+        catch (OperationCanceledException)
+        {
+            // El circuito se cerró antes de que terminara el aviso.
+        }
+    }
+
+    // Primero se anima la salida y después se quita de la lista.
+    private async Task SalirAsync(int id)
+    {
+        if (!salientes.Add(id)) return;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await Task.Delay(DuracionSalidaMs, cancelacion.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Notificaciones.Quitar(id);
+    }
+
+    public void Dispose()
+    {
+        Notificaciones.Cambio -= AlCambiar;
+        cancelacion.Cancel();
+        cancelacion.Dispose();
+    }
+}

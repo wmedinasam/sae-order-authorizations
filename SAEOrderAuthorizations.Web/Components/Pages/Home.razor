@@ -66,7 +66,7 @@
     private string nombre = string.Empty;
     private string? error;
     private DateTime? actualizado;
-    private int rolId;
+    private int usuarioId;
     private readonly List<Resumen> resumenes = new();
 
     private sealed record Resumen(Empresa Empresa, int Pendientes, int Autorizadas, int Rechazadas, string? Error);
@@ -76,7 +76,7 @@
         if (AuthState is null) return;
         var usuario = (await AuthState).User;
         nombre = usuario.Identity?.Name ?? string.Empty;
-        int.TryParse(usuario.FindFirst("RolId")?.Value, out rolId);
+        usuarioId = usuario.IdUsuario();
 
         Monitor.Refrescar += AlRefrescar;
         await CargarAsync();
@@ -97,7 +97,7 @@
         var nuevos = new List<Resumen>();
         try
         {
-            foreach (var e in await OrdenesSvc.EmpresasDelRolAsync(rolId))
+            foreach (var e in await OrdenesSvc.EmpresasDelUsuarioAsync(usuarioId))
             {
                 try
                 {

@@ -1,8 +1,8 @@
-<div class="wis-modal-overlay">
+<div class="wis-modal-overlay @(cerrando ? "is-cerrando" : "")">
     <div class="wis-modal" role="dialog" aria-modal="true" aria-labelledby="@tituloId" tabindex="-1" @ref="dialogo" @onkeydown="TeclaAsync">
         <div class="wis-modal-header">
             <h2 id="@tituloId" class="wis-h3">@Titulo</h2>
-            <IconButton Icono="x" Variante="cerrar" Texto="Cerrar" OnClick="OnCerrar" />
+            <IconButton Icono="x" Variante="cerrar" Texto="Cerrar" OnClick="CerrarAsync" />
         </div>
         @ChildContent
     </div>
@@ -13,13 +13,27 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback OnCerrar { get; set; }
 
+    // Duración de la salida (ver .is-cerrando en app.css). El padre desmonta el modal después.
+    private const int DuracionSalidaMs = 150;
+
     private readonly string tituloId = "modal-" + Guid.NewGuid().ToString("N")[..8];
     private ElementReference dialogo;
+    private bool cerrando;
 
     protected override async Task OnAfterRenderAsync(bool primerRender)
     {
         if (primerRender) await dialogo.FocusAsync();
     }
 
-    private Task TeclaAsync(KeyboardEventArgs e) => e.Key == "Escape" ? OnCerrar.InvokeAsync() : Task.CompletedTask;
+    // Anima la salida antes de avisar al padre; un segundo clic durante la salida no hace nada.
+    private async Task CerrarAsync()
+    {
+        if (cerrando) return;
+        cerrando = true;
+        StateHasChanged();
+        await Task.Delay(DuracionSalidaMs);
+        await OnCerrar.InvokeAsync();
+    }
+
+    private Task TeclaAsync(KeyboardEventArgs e) => e.Key == "Escape" ? CerrarAsync() : Task.CompletedTask;
 }

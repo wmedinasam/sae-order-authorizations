@@ -53,8 +53,9 @@ public class SolicitudAprobacionService(IDbContextFactory<AppDbContext> dbFactor
         // La matriz compara con el total en la moneda del documento, redondeado a centavos.
         var total = Math.Round((decimal)orden.Total, 2, MidpointRounding.AwayFromZero);
         var destinatarios = MatrizAprobacionService.DestinatariosPara(reglas, orden.NumMoneda, total, await correo.DestinatarioGeneralAsync());
+        var copias = MatrizAprobacionService.CopiasPara(reglas, orden.NumMoneda, total);
 
-        var error = await correo.EnviarSolicitudAsync(orden, empresa.Nombre?.Trim() ?? string.Empty, destinatarios);
+        var error = await correo.EnviarSolicitudAsync(orden, empresa.Nombre?.Trim() ?? string.Empty, destinatarios, copias);
         await RegistrarResultadoAsync(empresa.Id, idOrden, error);
     }
 

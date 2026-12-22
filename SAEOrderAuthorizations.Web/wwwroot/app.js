@@ -58,4 +58,32 @@
         const b = f.querySelector("button[type=submit]");
         if (b) { b.setAttribute("aria-busy", "true"); b.setAttribute("aria-disabled", "true"); }
     });
+
+    // Cambio de página: Blazor cambia de ruta sin recargar y el navegador no lo avisa. Al hacer clic en un enlace
+    // interno o usar atrás/adelante se marca "navegando"; el primer cambio del contenido después de eso reproduce
+    // el fundido sobre la página nueva. Se usa un atributo porque Blazor reescribe la clase del contenedor.
+    let navegando = false;
+    let temporizador = 0;
+    const marcarNavegacion = () => {
+        navegando = true;
+        clearTimeout(temporizador);
+        temporizador = setTimeout(() => { navegando = false; }, 1500);
+    };
+    const observador = new MutationObserver(() => {
+        if (!navegando) return;
+        const p = document.querySelector(".wis-pagina");
+        if (!p) return;
+        navegando = false;
+        clearTimeout(temporizador);
+        p.removeAttribute("data-entrando");
+        void p.offsetWidth;
+        p.setAttribute("data-entrando", "");
+    });
+    const main = document.querySelector(".wis-main");
+    if (main) observador.observe(main, { childList: true, subtree: true });
+    document.addEventListener("click", (e) => {
+        const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+        if (a && a.origin === location.origin && !a.target && !a.hasAttribute("download")) marcarNavegacion();
+    }, true);
+    window.addEventListener("popstate", marcarNavegacion);
 })();

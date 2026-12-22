@@ -1,9 +1,11 @@
 @* Botón de acción solo con ícono (o ícono + texto). El nombre accesible siempre es Texto. *@
+@implements IDisposable
 <button type="@Tipo"
-        class="wis-icon-btn wis-icon-btn--@Variante @(Solido ? "wis-icon-btn--solido" : "") @(MostrarTexto ? "wis-icon-btn--texto" : "")"
+        class="wis-icon-btn wis-icon-btn--@Variante @(Solido ? "wis-icon-btn--solido" : "") @(MostrarTexto ? "wis-icon-btn--texto" : "") @(Ocupado ? "is-ocupado" : "") @(mostrarSpinner ? "is-girando" : "")"
         aria-label="@Texto"
         aria-disabled="@(Deshabilitado ? "true" : null)"
-        disabled="@(Deshabilitado && Tipo == "submit")"
+        aria-busy="@(Ocupado ? "true" : null)"
+        disabled="@((Deshabilitado || Ocupado) && Tipo == "submit")"
         data-tooltip="@Texto"
         @ref="boton"
         @onclick="Clic">
@@ -11,6 +13,10 @@
     @if (MostrarTexto)
     {
         <span>@Texto</span>
+    }
+    @if (mostrarSpinner)
+    {
+        <span class="wis-spinner" aria-hidden="true"></span>
     }
 </button>
 
@@ -24,12 +30,58 @@
     [Parameter] public bool Deshabilitado { get; set; }
     [Parameter] public bool MostrarTexto { get; set; }
     [Parameter] public bool Solido { get; set; }
+    // Trabajo en curso: el botón no responde a clics y muestra un giro. El ícono y el texto
+    // siguen ocupando su sitio (visibility), así que el ancho no cambia.
+    [Parameter] public bool Ocupado { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
+
+    // El giro aparece solo si el trabajo dura más de 300 ms, y se sostiene al menos 500 ms
+    // para que no parpadee cuando la respuesta llega casi de inmediato.
+    private static readonly TimeSpan Retardo = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan Minimo = TimeSpan.FromMilliseconds(500);
 
     // Deshabilitado usa aria-disabled (no el atributo disabled) para que el tooltip siga visible.
     private ElementReference boton;
+    private bool mostrarSpinner;
+    private bool estabaOcupado;
+    private DateTime desde;
+    private bool disposed;
 
     public ValueTask EnfocarAsync() => boton.FocusAsync();
 
-    private Task Clic() => Deshabilitado ? Task.CompletedTask : OnClick.InvokeAsync();
+    protected override void OnParametersSet()
+    {
+        if (Ocupado == estabaOcupado) return;
+        estabaOcupado = Ocupado;
+        if (Ocupado)
+        {
+            desde = DateTime.UtcNow;
+            _ = MostrarTrasRetardoAsync();
+        }
+        else if (mostrarSpinner)
+        {
+            _ = OcultarTrasMinimoAsync();
+        }
+    }
+
+    private async Task MostrarTrasRetardoAsync()
+    {
+        await Task.Delay(Retardo);
+        if (disposed || !Ocupado) return;
+        mostrarSpinner = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OcultarTrasMinimoAsync()
+    {
+        var resta = Minimo - (DateTime.UtcNow - desde);
+        if (resta > TimeSpan.Zero) await Task.Delay(resta);
+        if (disposed || Ocupado) return;
+        mostrarSpinner = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private Task Clic() => Deshabilitado || Ocupado ? Task.CompletedTask : OnClick.InvokeAsync();
+
+    public void Dispose() => disposed = true;
 }

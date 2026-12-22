@@ -13,12 +13,20 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
     // Clave de la moneda del documento. Sin NUM_MONED se asume la principal (1); si MONED no tiene clave, se usa la descripción.
     private const string ExprMoneda = "COALESCE(NULLIF(LTRIM(RTRIM(m.CVE_MONED)), ''), LTRIM(RTRIM(m.DESCR)))";
 
-    public async Task<List<Empresa>> EmpresasDelRolAsync(int rolId)
+    // Empresas activas a las que el usuario tiene acceso. Un rol de administrador ve todas, sin importar las asignadas.
+    public async Task<List<Empresa>> EmpresasDelUsuarioAsync(int usuarioId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.RolesEmpresa
-            .Where(re => re.RolId == rolId)
-            .Join(db.Empresas, re => re.EmpresaId, e => e.Id, (re, e) => e)
+        var esAdmin = await (from u in db.Usuarios
+                             join r in db.Roles on u.RolId equals r.Id
+                             where u.Id == usuarioId
+                             select r.EsAdministrador).AnyAsync(x => x == true);
+        if (esAdmin)
+            return await db.Empresas.Where(e => e.Estado == true).OrderBy(e => e.Id).ToListAsync();
+
+        return await db.UsuariosEmpresa
+            .Where(ue => ue.UsuarioId == usuarioId)
+            .Join(db.Empresas, ue => ue.EmpresaId, e => e.Id, (ue, e) => e)
             .Where(e => e.Estado == true)
             .OrderBy(e => e.Id)
             .ToListAsync();
@@ -198,9 +206,8 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
             return new(false, "La empresa está inactiva.");
 
         var usuarioId = int.Parse(usuario.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var rolId = int.Parse(usuario.FindFirstValue("RolId")!);
-        if (!await db.RolesEmpresa.AnyAsync(re => re.RolId == rolId && re.EmpresaId == empresa.Id))
-            return new(false, "La empresa no está asignada a tu rol.");
+        if (!usuario.EsAdministrador() && !await db.UsuariosEmpresa.AnyAsync(ue => ue.UsuarioId == usuarioId && ue.EmpresaId == empresa.Id))
+            return new(false, "La empresa no está asignada a tu usuario.");
 
         comentario = comentario?.Trim();
         if (ValidarComentario(aprobar, comentario) is { } errorComentario)
@@ -214,8 +221,11 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
         await using var tx = await db.Database.BeginTransactionAsync();
 
         // Solo procesa quien tiene la reserva vigente: un segundo aprobador no puede actuar sobre la misma orden.
+        // Se compara contra la hora de la app (igual que al reservar). Dentro de la consulta, DateTime.Now
+        // se traduce a GETDATE() del servidor SQL: si el servidor está en UTC, toda reserva parece vencida.
+        var ahora = DateTime.Now;
         var reservaMia = await db.Bloqueos.AnyAsync(b => b.EmpresaId == empresa.Id && b.IdOrder == idOrder
-            && b.UsuarioId == usuarioId && b.Expira > DateTime.Now);
+            && b.UsuarioId == usuarioId && b.Expira > ahora);
         if (!reservaMia)
             return new(false, "La orden está en revisión por otro aprobador o tu reserva expiró. Vuelve a abrirla.");
 

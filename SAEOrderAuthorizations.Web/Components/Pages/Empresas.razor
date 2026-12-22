@@ -5,12 +5,13 @@
 @using SAEOrderAuthorizations.Web.Data.Entities
 @using SAEOrderAuthorizations.Web.Services
 @inject EmpresasService EmpresasSvc
+@inject NotificacionService Notificaciones
 
 <TituloPagina Texto="Empresas" />
 
 <section class="wis-container">
     <PaginaEncabezado Titulo="Empresas" Subtitulo="Bases de datos de Aspel SAE disponibles para autorizar órdenes.">
-        <IconButton Icono="plus" Variante="agregar" Texto="Nueva" MostrarTexto="true" OnClick="Nueva" />
+        <BotonAgregar Texto="Nueva" OnClick="Nueva" />
     </PaginaEncabezado>
 
     <div class="wis-toolbar">
@@ -23,10 +24,6 @@
     @if (!string.IsNullOrEmpty(mensaje))
     {
         <div class="wis-alert-error wis-mb-5" role="alert">@mensaje</div>
-    }
-    @if (!string.IsNullOrEmpty(confirmacion))
-    {
-        <div class="wis-alert-ok wis-mb-5" role="status">@confirmacion</div>
     }
 
     <div class="wis-card wis-seccion-tabla">
@@ -85,7 +82,6 @@
     private List<Empresa> empresas = new();
     private bool mostrarInactivas;
     private string? mensaje;
-    private string? confirmacion;
     private EmpresaEdicion? modelo;
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
@@ -93,7 +89,6 @@
     private async Task CargarAsync()
     {
         mensaje = null;
-        confirmacion = null;
         try
         {
             var usuario = AuthState is null ? null : (await AuthState).User;
@@ -123,7 +118,7 @@
     {
         modelo = null;
         await CargarAsync();
-        confirmacion = resultado;
+        Notificaciones.Exito(resultado);
     }
 
     private async Task AlternarEstado(Empresa e)
@@ -135,7 +130,7 @@
         if (resultado.Exito)
         {
             await CargarAsync();
-            confirmacion = resultado.Mensaje;
+            Notificaciones.Exito(resultado.Mensaje);
         }
         else
         {
