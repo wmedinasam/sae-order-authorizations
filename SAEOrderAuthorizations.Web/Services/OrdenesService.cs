@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SAEOrderAuthorizations.Web.Data;
@@ -9,8 +8,6 @@ namespace SAEOrderAuthorizations.Web.Services;
 
 public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionService sesion, CorreoOrdenService correo, LicenciaService licencia)
 {
-    // La BD y el sufijo vienen de la tabla EMPRESA, pero se validan antes de armar nombres de tabla.
-    private static readonly Regex Identificador = new(@"^[A-Za-z0-9_]+$", RegexOptions.Compiled);
     // Tiempo sin latido antes de que otro aprobador pueda tomar la orden.
     public const int MinutosReserva = 5;
     // Clave de la moneda del documento. Sin NUM_MONED se asume la principal (1); si MONED no tiene clave, se usa la descripción.
@@ -32,8 +29,8 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
         await using var db = await dbFactory.CreateDbContextAsync();
         var sql = $"""
             SELECT wo.IdOrder, wo.IdSupplier, p.NOMBRE AS Vendor, wo.OrdDate, wo.Status,
-                   o.CAN_TOT AS TotalPrincipal, o.TIPCAMB AS TipoCambio, {ExprMoneda} AS Moneda,
-                   obs.STR_OBS AS Observations
+                   o.CAN_TOT AS TotalPrincipal, o.TIPCAMB AS TipoCambio, ISNULL(o.NUM_MONED, 1) AS NumMoneda,
+                   {ExprMoneda} AS Moneda, obs.STR_OBS AS Observations
             FROM dbo.WIS_Orders wo
             INNER JOIN {Tabla(empresa, "PROV")} p ON p.CLAVE COLLATE DATABASE_DEFAULT = wo.IdSupplier
             INNER JOIN {Tabla(empresa, "COMPO")} o ON o.CVE_DOC COLLATE DATABASE_DEFAULT = wo.IdOrder
@@ -307,11 +304,5 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
         return await db.Usuarios.Where(u => u.Id == usuarioId).Select(u => u.Email).FirstOrDefaultAsync();
     }
 
-    private static string Tabla(Empresa empresa, string tabla)
-    {
-        if (!Identificador.IsMatch(empresa.DbSae ?? string.Empty) || !Identificador.IsMatch(empresa.Sufijo ?? string.Empty))
-            throw new InvalidOperationException($"La empresa {empresa.Id} tiene una base o sufijo inválido.");
-
-        return $"[{empresa.DbSae}].dbo.[{tabla}{empresa.Sufijo}]";
-    }
+    private static string Tabla(Empresa empresa, string tabla) => SaeTablas.Nombre(empresa, tabla);
 }

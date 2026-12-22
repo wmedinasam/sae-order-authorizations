@@ -1,0 +1,195 @@
+@page "/matriz-aprobacion"
+@attribute [Authorize(Policy = "Administrador")]
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using SAEOrderAuthorizations.Web.Components.Matriz
+@using SAEOrderAuthorizations.Web.Data.Entities
+@using SAEOrderAuthorizations.Web.Services
+@inject EmpresasService EmpresasSvc
+@inject MatrizAprobacionService MatrizSvc
+
+<TituloPagina Texto="Matriz de aprobación" />
+
+<section class="wis-container">
+    <PaginaEncabezado Titulo="Matriz de aprobación" Subtitulo="A qué correos llega la solicitud de aprobación, según la moneda y el monto de la orden.">
+        <IconButton Icono="plus" Variante="agregar" Texto="Nueva regla" MostrarTexto="true" OnClick="Nueva" Deshabilitado="@(empresaId is null)" />
+    </PaginaEncabezado>
+
+    <div class="wis-toolbar">
+        <div>
+            <label class="wis-field-label" for="matriz-empresa">Empresa</label>
+            <select id="matriz-empresa" class="wis-input" @onchange="CambiarEmpresaAsync">
+                @foreach (var e in empresas)
+                {
+                    <option value="@e.Id" selected="@(e.Id == empresaId)">@e.Nombre?.Trim()</option>
+                }
+            </select>
+        </div>
+        <label class="wis-check">
+            <input type="checkbox" @bind="mostrarInactivas" @bind:after="CargarAsync" />
+            Mostrar inactivas
+        </label>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="wis-alert-error wis-mb-5" role="alert">@mensaje</div>
+    }
+    @if (!string.IsNullOrEmpty(confirmacion))
+    {
+        <div class="wis-alert-ok wis-mb-5" role="status">@confirmacion</div>
+    }
+
+    <div class="wis-card wis-seccion-tabla">
+        <div class="wis-tabla-wrap">
+            <table class="wis-table wis-table--cards">
+                <thead>
+                    <tr>
+                        <th>Moneda</th>
+                        <th>Desde</th>
+                        <th>Hasta</th>
+                        <th>Correos</th>
+                        <th>Estado</th>
+                        <th><span class="wis-sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in reglas)
+                    {
+                        <tr>
+                            <td data-label="Moneda">@EtiquetaMoneda(r.NumMoneda)</td>
+                            <td data-label="Desde" class="wis-num">@r.MontoDesde.ToString("N2")</td>
+                            <td data-label="Hasta" class="wis-num">@(r.MontoHasta is { } hasta ? hasta.ToString("N2") : "Sin tope")</td>
+                            <td data-label="Correos">@r.Destinatarios</td>
+                            <td data-label="Estado"><EstadoBadge Tipo="@(r.Estado ? "activo" : "inactivo")" Texto="@(r.Estado ? "Activa" : "Inactiva")" /></td>
+                            <td>
+                                <div class="wis-acciones">
+                                <IconButton Icono="pencil" Variante="editar" Texto="Editar" OnClick="() => Editar(r)" />
+                                @if (r.Estado)
+                                {
+                                    <IconButton Icono="ban" Variante="inactivar" Texto="Inactivar" OnClick="() => AlternarEstado(r)" />
+                                }
+                                else
+                                {
+                                    <IconButton Icono="undo" Variante="reactivar" Texto="Reactivar" OnClick="() => AlternarEstado(r)" />
+                                }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (reglas.Count == 0 && string.IsNullOrEmpty(mensaje))
+                    {
+                        <EstadoVacio Columnas="6" Mensaje="No hay reglas para esta empresa. Sin regla, la solicitud va al correo general (MailTo)." />
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+@if (modelo is not null)
+{
+    <ReglaModal Modelo="modelo" Monedas="monedas" OnCerrar="Cerrar" OnGuardada="Guardada" />
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private List<Empresa> empresas = new();
+    private List<MonedaSae> monedas = new();
+    private List<ReglaAprobacion> reglas = new();
+    private int? empresaId;
+    private bool mostrarInactivas;
+    private string? mensaje;
+    private string? confirmacion;
+    private ReglaEdicion? modelo;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var usuario = await UsuarioAsync();
+            empresas = usuario is null ? new() : await EmpresasSvc.ListarAsync(usuario, false);
+            empresaId = empresas.FirstOrDefault()?.Id;
+        }
+        catch (Exception ex)
+        {
+            mensaje = $"No se pudieron cargar las empresas: {ex.Message}";
+        }
+        await CargarAsync();
+    }
+
+    private async Task<ClaimsPrincipal?> UsuarioAsync() => AuthState is null ? null : (await AuthState).User;
+
+    // Monedas y reglas de la empresa elegida. Se vuelve a leer al cambiar empresa o al mostrar inactivas.
+    private async Task CargarAsync()
+    {
+        mensaje = null;
+        confirmacion = null;
+        var usuario = await UsuarioAsync();
+        if (usuario is null || empresaId is null)
+        {
+            monedas = new();
+            reglas = new();
+            return;
+        }
+
+        try
+        {
+            monedas = await MatrizSvc.MonedasAsync(usuario, empresaId.Value);
+            reglas = await MatrizSvc.ListarAsync(usuario, empresaId.Value, mostrarInactivas);
+        }
+        catch (Exception ex)
+        {
+            monedas = new();
+            reglas = new();
+            mensaje = $"No se pudo cargar la matriz: {ex.Message}";
+        }
+    }
+
+    private async Task CambiarEmpresaAsync(ChangeEventArgs e)
+    {
+        empresaId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        await CargarAsync();
+    }
+
+    private string EtiquetaMoneda(int numMoneda) =>
+        monedas.FirstOrDefault(m => m.NumMoneda == numMoneda)?.Etiqueta ?? numMoneda.ToString();
+
+    private void Nueva() => modelo = new ReglaEdicion
+    {
+        EmpresaId = empresaId!.Value,
+        NumMoneda = monedas.FirstOrDefault()?.NumMoneda,
+        MontoDesde = 0
+    };
+
+    private void Editar(ReglaAprobacion r) => modelo = new ReglaEdicion
+    {
+        Id = r.Id,
+        EmpresaId = r.EmpresaId,
+        NumMoneda = r.NumMoneda,
+        MontoDesde = r.MontoDesde,
+        MontoHasta = r.MontoHasta,
+        Destinatarios = r.Destinatarios
+    };
+
+    private void Cerrar() => modelo = null;
+
+    private async Task Guardada(string resultado)
+    {
+        modelo = null;
+        await CargarAsync();
+        confirmacion = resultado;
+    }
+
+    private async Task AlternarEstado(ReglaAprobacion r)
+    {
+        var usuario = await UsuarioAsync();
+        if (usuario is null) return;
+
+        var resultado = await MatrizSvc.CambiarEstadoAsync(usuario, r.Id, !r.Estado);
+        await CargarAsync();
+        if (resultado.Exito) confirmacion = resultado.Mensaje;
+        else mensaje = resultado.Mensaje;
+    }
+}

@@ -25,6 +25,8 @@ public class OrdenSae
     // CAN_TOT de SAE, en moneda principal. Total es el mismo monto en la moneda del documento.
     public double TotalPrincipal { get; set; }
     public double? TipoCambio { get; set; }
+    // NUM_MONED del documento (1 = moneda principal). La matriz de aprobación compara por moneda.
+    public int NumMoneda { get; set; }
     public string? Moneda { get; set; }
     public string? Observations { get; set; }
     [NotMapped]

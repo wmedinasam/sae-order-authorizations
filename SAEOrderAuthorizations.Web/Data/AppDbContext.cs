@@ -17,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Marca> Marcas => Set<Marca>();
     public DbSet<Licencia> Licencias => Set<Licencia>();
     public DbSet<InstalacionLicencia> Instalaciones => Set<InstalacionLicencia>();
+    public DbSet<ReglaAprobacion> ReglasAprobacion => Set<ReglaAprobacion>();
+    public DbSet<SolicitudAprobacion> SolicitudesAprobacion => Set<SolicitudAprobacion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +111,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("WIS_ORDER_LOCK");
             e.Property(x => x.IdOrder).HasMaxLength(25).IsRequired();
             // El índice único es lo que hace atómica la reserva entre aprobadores concurrentes.
+            e.HasIndex(x => new { x.EmpresaId, x.IdOrder }).IsUnique();
+        });
+
+        modelBuilder.Entity<ReglaAprobacion>(e =>
+        {
+            e.ToTable("WIS_APPROVAL_MATRIX");
+            e.Property(x => x.MontoDesde).HasColumnType("decimal(18,2)");
+            e.Property(x => x.MontoHasta).HasColumnType("decimal(18,2)");
+            e.Property(x => x.Destinatarios).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Estado).HasDefaultValue(true);
+        });
+
+        modelBuilder.Entity<SolicitudAprobacion>(e =>
+        {
+            e.ToTable("WIS_APPROVAL_REQUEST");
+            e.Property(x => x.IdOrder).HasMaxLength(25).IsRequired();
+            e.Property(x => x.Error).HasMaxLength(500);
+            // El índice único impide que una orden tenga dos solicitudes, aunque dos ciclos se crucen.
             e.HasIndex(x => new { x.EmpresaId, x.IdOrder }).IsUnique();
         });
 

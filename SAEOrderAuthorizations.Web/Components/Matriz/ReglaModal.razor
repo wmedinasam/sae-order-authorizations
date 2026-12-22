@@ -1,0 +1,94 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using SAEOrderAuthorizations.Web.Components.Shared
+@using SAEOrderAuthorizations.Web.Services
+@inject MatrizAprobacionService MatrizSvc
+
+<WisModal Titulo="@(Modelo.Id == 0 ? "Nueva regla" : "Editar regla")" OnCerrar="OnCerrar">
+    <form class="wis-stack" @onsubmit="Guardar" @onsubmit:preventDefault>
+        <div>
+            <label class="wis-field-label" for="regla-moneda">Moneda</label>
+            <select id="regla-moneda" class="wis-input" @bind="Modelo.NumMoneda">
+                @foreach (var m in Monedas)
+                {
+                    <option value="@m.NumMoneda">@m.Etiqueta · @m.Descripcion</option>
+                }
+            </select>
+            <p class="wis-muted">Los montos de la regla se comparan en esta moneda.</p>
+        </div>
+
+        <div>
+            <label class="wis-field-label" for="regla-desde">Monto desde</label>
+            <input id="regla-desde" class="wis-input" type="number" min="0" step="0.01" @bind="Modelo.MontoDesde" />
+        </div>
+
+        <div>
+            <label class="wis-check">
+                <input type="checkbox" checked="@SinTope" @onchange="AlternarSinTope" />
+                Sin tope
+            </label>
+            <label class="wis-field-label" for="regla-hasta">Monto hasta (incluido)</label>
+            <input id="regla-hasta" class="wis-input" type="number" min="0" step="0.01" disabled="@SinTope" @bind="Modelo.MontoHasta" />
+        </div>
+
+        <div>
+            <label class="wis-field-label" for="regla-destinatarios">Correos de aprobación</label>
+            <textarea id="regla-destinatarios" class="wis-input" rows="3" maxlength="500"
+                      placeholder="aprobador@empresa.com, gerente@empresa.com" @bind="Modelo.Destinatarios"></textarea>
+            <p class="wis-muted">Separa varios correos con coma o punto y coma. Si una orden cae en varias reglas, recibe la solicitud una sola vez por cada correo.</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensaje))
+        {
+            <div class="wis-alert-error" role="alert">@mensaje</div>
+        }
+
+        <div class="wis-form-acciones">
+            <IconButton Icono="save" Variante="guardar" Texto="Guardar" Tipo="submit" Deshabilitado="@guardando" />
+        </div>
+    </form>
+</WisModal>
+
+@code {
+    [Parameter, EditorRequired] public ReglaEdicion Modelo { get; set; } = default!;
+    [Parameter, EditorRequired] public List<MonedaSae> Monedas { get; set; } = new();
+    [Parameter] public EventCallback OnCerrar { get; set; }
+    [Parameter] public EventCallback<string> OnGuardada { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private string? mensaje;
+    private bool guardando;
+
+    private bool SinTope => Modelo.MontoHasta is null;
+
+    private void AlternarSinTope(ChangeEventArgs e)
+    {
+        var sinTope = e.Value is bool valor && valor;
+        Modelo.MontoHasta = sinTope ? null : Modelo.MontoDesde ?? 0;
+    }
+
+    private async Task Guardar()
+    {
+        var usuario = AuthState is null ? null : (await AuthState).User;
+        if (usuario is null) return;
+
+        guardando = true;
+        mensaje = null;
+        try
+        {
+            var resultado = await MatrizSvc.GuardarAsync(usuario, Modelo);
+            if (resultado.Exito)
+                await OnGuardada.InvokeAsync(resultado.Mensaje);
+            else
+                mensaje = resultado.Mensaje;
+        }
+        catch (Exception ex)
+        {
+            mensaje = $"No se pudo guardar la regla: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

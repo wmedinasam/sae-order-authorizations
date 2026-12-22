@@ -312,6 +312,44 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.ToTable("WIS_Orders", (string)null);
                 });
 
+            modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.ReglaAprobacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Actualizado")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Destinatarios")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Estado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("MontoDesde")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("MontoHasta")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("NumMoneda")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WIS_APPROVAL_MATRIX", (string)null);
+                });
+
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.Rol", b =>
                 {
                     b.Property<int>("Id")
@@ -351,6 +389,40 @@ namespace SAEOrderAuthorizations.Web.Migrations
                     b.HasKey("RolId", "EmpresaId");
 
                     b.ToTable("ROL_EMPRESA", (string)null);
+                });
+
+            modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.SolicitudAprobacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("Enviada")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("IdOrder")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("nvarchar(25)");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "IdOrder")
+                        .IsUnique();
+
+                    b.ToTable("WIS_APPROVAL_REQUEST", (string)null);
                 });
 
             modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.Usuario", b =>

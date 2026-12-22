@@ -23,13 +23,15 @@ public class CorreoConfigItem
     // Varias direcciones separadas por coma o punto y coma.
     public string CopiaCC { get; set; } = string.Empty;
     public string Plantilla { get; set; } = string.Empty;
+    // Plantilla de la solicitud de aprobación (matriz). Vacía en la BD = la plantilla base de código.
+    public string PlantillaSolicitud { get; set; } = string.Empty;
 }
 
 public class ConfiguracionService(IDbContextFactory<AppDbContext> dbFactory, LicenciaService licencia)
 {
     // Claves del correo: se editan en la sección Correo, no en la tabla. No se pueden desactivar ni borrar.
     // MailSubject ya no se usa en el envío (el destinatario es MailTo); se conserva oculta para no dejar huérfana la fila.
-    public static readonly string[] ClavesBase = ["MailHost", "MailPort", "MailUser", "MailPassword", "MailSubject", "MailTo", "MailToCC", "MailBody"];
+    public static readonly string[] ClavesBase = ["MailHost", "MailPort", "MailUser", "MailPassword", "MailSubject", "MailTo", "MailToCC", "MailBody", "MailBodySolicitud"];
 
     private const string ClaveSensible = "MailPassword";
     private static readonly Regex SinEspacios = new(@"^\S+$", RegexOptions.Compiled);
@@ -69,6 +71,9 @@ public class ConfiguracionService(IDbContextFactory<AppDbContext> dbFactory, Lic
             Destinatario = Valor("MailTo"),
             CopiaCC = Valor("MailToCC"),
             Plantilla = Valor("MailBody"),
+            PlantillaSolicitud = Valor("MailBodySolicitud") is { Length: > 0 } solicitud
+                ? solicitud
+                : CorreoOrdenService.PlantillaSolicitud,
         };
     }
 
@@ -97,19 +102,13 @@ public class ConfiguracionService(IDbContextFactory<AppDbContext> dbFactory, Lic
             return new(false, "El correo destinatario (MailTo) no es válido.");
         if (ParsearCopias(datos.CopiaCC) is not { } copias)
             return new(false, "Una dirección en copia (MailToCC) no es válida. Sepáralas con coma o punto y coma.");
-        if (plantilla.Length == 0)
-            return new(false, "La plantilla no puede estar vacía.");
-        if (plantilla.Length > 50_000)
-            return new(false, "La plantilla no puede tener más de 50 000 caracteres.");
+        if (ValidarPlantilla(plantilla, "plantilla") is { } errorPlantilla)
+            return new(false, errorPlantilla);
+        var solicitud = datos.PlantillaSolicitud.Trim();
+        if (ValidarPlantilla(solicitud, "plantilla de solicitud") is { } errorSolicitud)
+            return new(false, errorSolicitud);
         if (ValidarValor(nuevaClave) is { } errorClave)
             return new(false, errorClave);
-
-        // Solo llaves con texto de etiqueta: el HTML (CSS en línea, scripts) también usa llaves.
-        var desconocida = Regex.Matches(plantilla, @"\{[\p{L} ]+\}")
-            .Select(m => m.Value)
-            .FirstOrDefault(v => !CorreoOrdenService.Marcadores.Any(m => string.Equals(m.Etiqueta, v, StringComparison.OrdinalIgnoreCase)));
-        if (desconocida is not null)
-            return new(false, $"Etiqueta no válida: {desconocida}. Usa los botones de etiquetas.");
 
         await GuardarValorAsync(db, "MailHost", host);
         await GuardarValorAsync(db, "MailPort", puerto);
@@ -118,6 +117,7 @@ public class ConfiguracionService(IDbContextFactory<AppDbContext> dbFactory, Lic
         await GuardarValorAsync(db, "MailTo", destinatario);
         await GuardarValorAsync(db, "MailToCC", string.Join(", ", copias));
         await GuardarValorAsync(db, "MailBody", plantilla);
+        await GuardarValorAsync(db, "MailBodySolicitud", solicitud);
 
         await db.SaveChangesAsync();
         return new(true, "Configuración de correo guardada.");
@@ -219,6 +219,18 @@ public class ConfiguracionService(IDbContextFactory<AppDbContext> dbFactory, Lic
         if (key.Length > 25) return "La clave no puede tener más de 25 caracteres.";
         if (!SinEspacios.IsMatch(key)) return "La clave no puede contener espacios.";
         return null;
+    }
+
+    private static string? ValidarPlantilla(string plantilla, string nombre)
+    {
+        if (plantilla.Length == 0) return $"La {nombre} no puede estar vacía.";
+        if (plantilla.Length > 50_000) return $"La {nombre} no puede tener más de 50 000 caracteres.";
+
+        // Solo llaves con texto de etiqueta: el HTML (CSS en línea, scripts) también usa llaves.
+        var desconocida = Regex.Matches(plantilla, @"\{[\p{L} ]+\}")
+            .Select(m => m.Value)
+            .FirstOrDefault(v => !CorreoOrdenService.Marcadores.Any(m => string.Equals(m.Etiqueta, v, StringComparison.OrdinalIgnoreCase)));
+        return desconocida is null ? null : $"Etiqueta no válida: {desconocida}. Usa los botones de etiquetas.";
     }
 
     private static string? ValidarValor(string? valor) =>
