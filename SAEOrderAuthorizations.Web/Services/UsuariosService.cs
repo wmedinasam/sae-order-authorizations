@@ -99,7 +99,9 @@ public class UsuariosService(IDbContextFactory<AppDbContext> dbFactory, Licencia
             return new(false, "El correo no es válido (máximo 50 caracteres).");
 
         var empresaIds = datos.EmpresaIds.Distinct().ToList();
-        if (empresaIds.Count == 0)
+        // Un rol de administrador tiene acceso a todas las empresas: no se exige asignar ninguna.
+        var esAdmin = await db.Roles.AnyAsync(r => r.Id == datos.RolId && r.EsAdministrador == true);
+        if (!esAdmin && empresaIds.Count == 0)
             return new(false, "Asigna al menos una empresa al usuario.");
         if (await db.Empresas.CountAsync(e => e.Estado == true && empresaIds.Contains(e.Id)) != empresaIds.Count)
             return new(false, "Alguna de las empresas no existe o está inactiva.");

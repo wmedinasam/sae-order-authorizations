@@ -13,10 +13,17 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
     // Clave de la moneda del documento. Sin NUM_MONED se asume la principal (1); si MONED no tiene clave, se usa la descripción.
     private const string ExprMoneda = "COALESCE(NULLIF(LTRIM(RTRIM(m.CVE_MONED)), ''), LTRIM(RTRIM(m.DESCR)))";
 
-    // Empresas activas a las que el usuario tiene acceso (asignadas al crear o editar el usuario).
+    // Empresas activas a las que el usuario tiene acceso. Un rol de administrador ve todas, sin importar las asignadas.
     public async Task<List<Empresa>> EmpresasDelUsuarioAsync(int usuarioId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
+        var esAdmin = await (from u in db.Usuarios
+                             join r in db.Roles on u.RolId equals r.Id
+                             where u.Id == usuarioId
+                             select r.EsAdministrador).AnyAsync(x => x == true);
+        if (esAdmin)
+            return await db.Empresas.Where(e => e.Estado == true).OrderBy(e => e.Id).ToListAsync();
+
         return await db.UsuariosEmpresa
             .Where(ue => ue.UsuarioId == usuarioId)
             .Join(db.Empresas, ue => ue.EmpresaId, e => e.Id, (ue, e) => e)
@@ -199,7 +206,7 @@ public class OrdenesService(IDbContextFactory<AppDbContext> dbFactory, SesionSer
             return new(false, "La empresa está inactiva.");
 
         var usuarioId = int.Parse(usuario.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        if (!await db.UsuariosEmpresa.AnyAsync(ue => ue.UsuarioId == usuarioId && ue.EmpresaId == empresa.Id))
+        if (!usuario.EsAdministrador() && !await db.UsuariosEmpresa.AnyAsync(ue => ue.UsuarioId == usuarioId && ue.EmpresaId == empresa.Id))
             return new(false, "La empresa no está asignada a tu usuario.");
 
         comentario = comentario?.Trim();

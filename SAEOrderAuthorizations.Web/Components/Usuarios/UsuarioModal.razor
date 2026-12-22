@@ -53,7 +53,11 @@
                 </InputSelect>
                 <div id="u-rol-error"><ValidationMessage For="() => modelo.RolId" class="validation-message" role="alert" /></div>
             </div>
-            @if (modelo.RolId != 0)
+            @if (EsRolAdministrador)
+            {
+                <p class="wis-muted">Este rol tiene acceso a todas las empresas activas; no hace falta elegirlas.</p>
+            }
+            else if (modelo.RolId != 0)
             {
                 <fieldset class="wis-fieldset">
                     <legend class="wis-field-label">Empresas con acceso (obligatorio)</legend>
@@ -103,6 +107,8 @@
     private bool procesando;
 
     private string titulo => UsuarioId is null ? "Nuevo usuario" : "Editar usuario";
+
+    private bool EsRolAdministrador => roles.Any(r => r.Id == modelo.RolId && r.EsAdministrador == true);
 
     protected override async Task OnInitializedAsync()
     {
