@@ -1,0 +1,77 @@
+name: release
+
+# Se ejecuta al integrar un PR en main. Crea el tag vX.Y.Z y el release descargable.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Leer versión
+        id: ver
+        run: |
+          V=$(grep -oP '<Version>\K[^<]+' SAEOrderAuthorizations.Web/SAEOrderAuthorizations.Web.csproj)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
+      - name: Verificar que el tag no exista
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --tags --force
+          TAG="${{ steps.ver.outputs.tag }}"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Ya existe el release $TAG. Sube <Version> en el .csproj antes de integrar."
+            exit 1
+          fi
+
+      - name: Test
+        run: dotnet test SAEOrderAuthorizations.Web.slnx -c Release
+
+      - name: Publicar paquete
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          NOMBRE="sae-order-authorizations-$V"
+          dotnet publish SAEOrderAuthorizations.Web/SAEOrderAuthorizations.Web.csproj -c Release -o "out/$NOMBRE"
+          # Sin configuración de desarrollo; los secretos nunca están en el repo.
+          rm -f "out/$NOMBRE/appsettings.Development.json"
+          cp README.md "out/$NOMBRE/LEEME.md"
+          cd out
+          zip -qr "../$NOMBRE.zip" "$NOMBRE"
+          cd ..
+          sha256sum "$NOMBRE.zip" > "$NOMBRE.zip.sha256"
+
+      - name: Notas desde CHANGELOG
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          awk -v v="$V" 'index($0, "## [" v "]") == 1 {p = 1; next} /^## \[/ {p = 0} p' CHANGELOG.md > notas.md
+          if [ ! -s notas.md ]; then echo "Versión $V sin sección en CHANGELOG." > notas.md; fi
+
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            --target "$GITHUB_SHA" \
+            --title "${{ steps.ver.outputs.tag }}" \
+            --notes-file notas.md \
+            "sae-order-authorizations-$V.zip" \
+            "sae-order-authorizations-$V.zip.sha256"
