@@ -53,6 +53,29 @@
                 </InputSelect>
                 <div id="u-rol-error"><ValidationMessage For="() => modelo.RolId" class="validation-message" role="alert" /></div>
             </div>
+            @if (modelo.RolId != 0)
+            {
+                <fieldset class="wis-fieldset">
+                    <legend class="wis-field-label">Empresas con acceso (obligatorio)</legend>
+                    @if (empresas.Count == 0)
+                    {
+                        <p class="wis-muted wis-flush">No hay empresas activas. Créalas en Empresas.</p>
+                    }
+                    else
+                    {
+                        <div class="wis-opciones">
+                            @foreach (var e in empresas)
+                            {
+                                <label class="wis-check">
+                                    <input type="checkbox" checked="@modelo.EmpresaIds.Contains(e.Id)" @onchange="ev => AlternarEmpresa(e.Id, ev.Value is bool b && b)" />
+                                    <span>@e.Nombre</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                    <p class="wis-muted">Elige a qué empresas puede entrar este usuario. Puedes elegir varias.</p>
+                </fieldset>
+            }
             <label class="wis-check"><InputCheckbox @bind-Value="modelo.SendMail" /> Enviar notificaciones por correo</label>
             <label class="wis-check"><InputCheckbox @bind-Value="modelo.Estado" /> Activo</label>
 
@@ -73,6 +96,7 @@
 
     private UsuarioDatos modelo = new();
     private List<Rol> roles = new();
+    private List<EmpresaOpcion> empresas = new();
     private ClaimsPrincipal? actor;
     private string? mensaje;
     private bool listo;
@@ -99,12 +123,19 @@
             }
 
             roles = await UsuariosSvc.RolesAsignablesAsync(actor, modelo.RolId);
+            empresas = await UsuariosSvc.EmpresasAsignablesAsync(actor);
             listo = true;
         }
         catch (Exception ex)
         {
             mensaje = $"No se pudo cargar el usuario: {ex.Message}";
         }
+    }
+
+    private void AlternarEmpresa(int empresaId, bool elegida)
+    {
+        if (elegida && !modelo.EmpresaIds.Contains(empresaId)) modelo.EmpresaIds.Add(empresaId);
+        else if (!elegida) modelo.EmpresaIds.Remove(empresaId);
     }
 
     private async Task GuardarAsync()

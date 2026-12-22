@@ -143,8 +143,7 @@
         if (usuario is null) return;
 
         esAprobador = usuario.IsInRole("Aprobador");
-        var rolId = int.Parse(usuario.FindFirst("RolId")?.Value ?? "0");
-        empresas = await OrdenesSvc.EmpresasDelRolAsync(rolId);
+        empresas = await OrdenesSvc.EmpresasDelUsuarioAsync(usuario.IdUsuario());
         empresaId = empresas.FirstOrDefault()?.Id ?? 0;
         Monitor.Refrescar += AlRefrescar;
         await CargarAsync();

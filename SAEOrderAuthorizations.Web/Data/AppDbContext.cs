@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Rol> Roles => Set<Rol>();
     public DbSet<RolEmpresa> RolesEmpresa => Set<RolEmpresa>();
+    public DbSet<UsuarioEmpresa> UsuariosEmpresa => Set<UsuarioEmpresa>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Configuracion> Configuraciones => Set<Configuracion>();
     public DbSet<OrdenCompra> OrdenesCompra => Set<OrdenCompra>();
@@ -71,6 +72,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("ROL_EMPRESA");
             e.HasKey(x => new { x.RolId, x.EmpresaId });
+        });
+
+        modelBuilder.Entity<UsuarioEmpresa>(e =>
+        {
+            e.ToTable("WIS_USER_EMPRESA");
+            e.HasKey(x => new { x.UsuarioId, x.EmpresaId });
         });
 
         modelBuilder.Entity<Usuario>(e =>

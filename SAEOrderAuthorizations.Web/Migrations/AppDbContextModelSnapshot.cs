@@ -483,6 +483,19 @@ namespace SAEOrderAuthorizations.Web.Migrations
 
                     b.ToTable("WIS_USER", (string)null);
                 });
+
+            modelBuilder.Entity("SAEOrderAuthorizations.Web.Data.Entities.UsuarioEmpresa", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("UsuarioId", "EmpresaId");
+
+                    b.ToTable("WIS_USER_EMPRESA", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }
