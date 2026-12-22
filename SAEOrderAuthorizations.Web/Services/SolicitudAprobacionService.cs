@@ -15,10 +15,12 @@ public class SolicitudAprobacionService(IDbContextFactory<AppDbContext> dbFactor
 
     public async Task ProcesarPendientesAsync(CancellationToken ct)
     {
+        // Licencia vencida: las órdenes se marcan como notificadas sin enviar, para no mandar una ráfaga al renovar.
+        var omitir = (await licencia.ObtenerEstadoAsync()).Estado == EstadoLicencia.Vencida;
         // Solo lectura: no se reclama ni se envía nada.
-        if (await licencia.MotivoBloqueoEscrituraAsync() is not null) return;
+        if (!omitir && await licencia.MotivoBloqueoEscrituraAsync() is not null) return;
         // Sin SMTP no se reclama ninguna orden: los intentos se agotarían sin motivo.
-        if (await correo.ValidarConfiguracionAsync() is not null) return;
+        if (!omitir && await correo.ValidarConfiguracionAsync() is not null) return;
 
         List<Empresa> empresas;
         await using (var db = await dbFactory.CreateDbContextAsync(ct))
@@ -35,7 +37,7 @@ public class SolicitudAprobacionService(IDbContextFactory<AppDbContext> dbFactor
                 foreach (var orden in await ordenes.ListarAsync(empresa, "P"))
                 {
                     ct.ThrowIfCancellationRequested();
-                    await ProcesarOrdenAsync(empresa, orden, reglas);
+                    await ProcesarOrdenAsync(empresa, orden, reglas, omitir);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -45,10 +47,15 @@ public class SolicitudAprobacionService(IDbContextFactory<AppDbContext> dbFactor
         }
     }
 
-    private async Task ProcesarOrdenAsync(Empresa empresa, OrdenSae orden, List<ReglaAprobacion> reglas)
+    private async Task ProcesarOrdenAsync(Empresa empresa, OrdenSae orden, List<ReglaAprobacion> reglas, bool omitir)
     {
         var idOrden = orden.IdOrder.Trim();
         if (!await ReclamarAsync(empresa.Id, idOrden)) return;
+        if (omitir)
+        {
+            await RegistrarOmitidaAsync(empresa.Id, idOrden);
+            return;
+        }
 
         // La matriz compara con el total en la moneda del documento, redondeado a centavos.
         var total = Math.Round((decimal)orden.Total, 2, MidpointRounding.AwayFromZero);
@@ -78,6 +85,19 @@ public class SolicitudAprobacionService(IDbContextFactory<AppDbContext> dbFactor
         {
             return false;
         }
+    }
+
+    // Con licencia vencida la orden queda notificada sin correo; así no sale una ráfaga al renovar.
+    private async Task RegistrarOmitidaAsync(int empresaId, string idOrden)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var fila = await db.SolicitudesAprobacion
+            .FirstOrDefaultAsync(s => s.EmpresaId == empresaId && s.IdOrder == idOrden);
+        if (fila is null) return;
+
+        fila.Enviada = DateTime.Now;
+        fila.Error = "Omitida: licencia vencida";
+        await db.SaveChangesAsync();
     }
 
     private async Task RegistrarResultadoAsync(int empresaId, string idOrden, string? error)
